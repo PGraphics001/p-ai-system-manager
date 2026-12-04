@@ -671,9 +671,19 @@ public class ChatActivity extends Activity {
         messageView.setTextSize(15);
         messageView.setTextColor(primaryTextColor);
         messageView.setTextIsSelectable(true);
-        messageView.setLineSpacing(dp(3), 1.02f);
-        messageView.setPadding(0, dp(5), 0, dp(4));
-        messageView.setMaxWidth(dp(320));
+        messageView.setLineSpacing(dp(4), 1.08f);
+messageView.setPadding(0, dp(6), 0, dp(6));
+
+int screenWidthPx = getResources().getDisplayMetrics().widthPixels;
+
+int maxBubbleWidthPx = Math.min(
+        (int) (screenWidthPx * 0.88f),
+        dp(640)
+);
+
+messageView.setMaxWidth(
+        Math.max(dp(180), maxBubbleWidthPx - dp(26))
+);
         messageCard.addView(messageView);
 
         LinearLayout actionRow = new LinearLayout(this);
