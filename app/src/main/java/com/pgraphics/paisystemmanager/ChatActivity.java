@@ -672,18 +672,25 @@ public class ChatActivity extends Activity {
         messageView.setTextColor(primaryTextColor);
         messageView.setTextIsSelectable(true);
         messageView.setLineSpacing(dp(4), 1.08f);
-messageView.setPadding(0, dp(6), 0, dp(6));
+        messageView.setPadding(0, dp(6), 0, dp(6));
 
-int screenWidthPx = getResources().getDisplayMetrics().widthPixels;
+        // Keep both user and assistant messages comfortably readable.
+        // Disable automatic syllable hyphenation so ordinary words are not
+        // split across lines (for example, "Inform" / "ation").
+        messageView.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
+        messageView.setHyphenationFrequency(
+                android.text.Layout.HYPHENATION_FREQUENCY_NONE);
 
-int maxBubbleWidthPx = Math.min(
-        (int) (screenWidthPx * 0.88f),
-        dp(640)
-);
+        int screenWidthPx = getResources().getDisplayMetrics().widthPixels;
+        int maxBubbleWidthPx = Math.min(
+                Math.max(dp(220), screenWidthPx - dp(48)),
+                dp(640)
+        );
 
-messageView.setMaxWidth(
-        Math.max(dp(180), maxBubbleWidthPx - dp(26))
-);
+        messageCard.setMinimumWidth(dp(180));
+        messageView.setMinWidth(dp(154));
+        messageView.setMaxWidth(Math.max(dp(154), maxBubbleWidthPx - dp(26)));
+
         messageCard.addView(messageView);
 
         LinearLayout actionRow = new LinearLayout(this);
