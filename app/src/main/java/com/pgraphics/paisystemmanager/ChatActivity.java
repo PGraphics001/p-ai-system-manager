@@ -671,27 +671,31 @@ public class ChatActivity extends Activity {
         messageView.setTextSize(15);
         messageView.setTextColor(primaryTextColor);
         messageView.setTextIsSelectable(true);
-        messageView.setLineSpacing(dp(4), 1.08f);
-        messageView.setPadding(0, dp(6), 0, dp(6));
+        messageView.setIncludeFontPadding(true);
+        messageView.setGravity(Gravity.TOP | Gravity.START);
+        messageView.setHorizontallyScrolling(false);
+        messageView.setSingleLine(false);
+        messageView.setLineSpacing(dp(3), 1.12f);
+        messageView.setPadding(0, dp(8), 0, dp(8));
 
-        // Keep both user and assistant messages comfortably readable.
-        // Disable automatic syllable hyphenation so ordinary words are not
-        // split across lines (for example, "Inform" / "ation").
+        // Use a deterministic bubble width and let the TextView measure its
+        // full natural height. This prevents user-message lines being clipped
+        // by WRAP_CONTENT width/height measurement on different Android devices.
+        // Also disable syllable hyphenation so words stay intact.
         messageView.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
         messageView.setHyphenationFrequency(
                 android.text.Layout.HYPHENATION_FREQUENCY_NONE);
 
         int screenWidthPx = getResources().getDisplayMetrics().widthPixels;
         int maxBubbleWidthPx = Math.min(
-                Math.max(dp(220), screenWidthPx - dp(48)),
+                (int) (screenWidthPx * 0.88f),
                 dp(640)
         );
 
-        messageCard.setMinimumWidth(dp(180));
-        messageView.setMinWidth(dp(154));
-        messageView.setMaxWidth(Math.max(dp(154), maxBubbleWidthPx - dp(26)));
-
-        messageCard.addView(messageView);
+        messageCard.setMinimumWidth(maxBubbleWidthPx);
+        messageCard.addView(messageView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
 
         LinearLayout actionRow = new LinearLayout(this);
         actionRow.setOrientation(LinearLayout.HORIZONTAL);
