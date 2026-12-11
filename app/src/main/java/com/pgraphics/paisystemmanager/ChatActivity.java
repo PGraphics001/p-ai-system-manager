@@ -653,18 +653,32 @@ public class ChatActivity extends Activity {
 
         LinearLayout messageCard = new LinearLayout(this);
         messageCard.setOrientation(LinearLayout.VERTICAL);
-        messageCard.setPadding(dp(13), dp(10), dp(13), dp(8));
-        int bubbleColor = isUser ? USER_BUBBLE_COLOR
-                : (isAssistant ? PANEL_COLOR : Color.rgb(55, 39, 45));
-        messageCard.setBackground(createRoundedBackground(bubbleColor, dp(19),
-                bubbleColor, 0));
 
-        TextView senderView = new TextView(this);
-        senderView.setText(sender == null ? "System" : sender);
-        senderView.setTextSize(12);
-        senderView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        senderView.setTextColor(isAssistant ? ACCENT_COLOR : secondaryTextColor);
-        messageCard.addView(senderView);
+        if (isUser) {
+            // ChatGPT-style user message: a rounded, tinted message bubble.
+            messageCard.setPadding(dp(13), dp(10), dp(13), dp(8));
+            messageCard.setBackground(createRoundedBackground(
+                    USER_BUBBLE_COLOR, dp(19), USER_BUBBLE_COLOR, 0));
+        } else if (isAssistant) {
+            // Assistant replies sit directly on the chat screen background.
+            messageCard.setPadding(0, dp(2), 0, dp(2));
+            messageCard.setBackgroundColor(Color.TRANSPARENT);
+        } else {
+            messageCard.setPadding(dp(13), dp(10), dp(13), dp(8));
+            int systemColor = Color.rgb(55, 39, 45);
+            messageCard.setBackground(createRoundedBackground(
+                    systemColor, dp(19), systemColor, 0));
+        }
+
+        // Do not repeat sender labels on normal user and assistant turns.
+        if (!isUser && !isAssistant) {
+            TextView senderView = new TextView(this);
+            senderView.setText(sender == null ? "System" : sender);
+            senderView.setTextSize(12);
+            senderView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            senderView.setTextColor(secondaryTextColor);
+            messageCard.addView(senderView);
+        }
 
         TextView messageView = new TextView(this);
         messageView.setText(message == null ? "" : message);
@@ -692,10 +706,13 @@ public class ChatActivity extends Activity {
                 dp(640)
         );
 
-        messageCard.setMinimumWidth(maxBubbleWidthPx);
-        messageCard.addView(messageView, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
+        messageView.setMaxWidth(Math.max(dp(160),
+                maxBubbleWidthPx - (isUser ? dp(26) : dp(4))));
+        LinearLayout.LayoutParams messageTextParams = new LinearLayout.LayoutParams(
+                isAssistant ? LinearLayout.LayoutParams.MATCH_PARENT
+                        : LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        messageCard.addView(messageView, messageTextParams);
 
         LinearLayout actionRow = new LinearLayout(this);
         actionRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -725,7 +742,8 @@ public class ChatActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT, dp(34)));
 
         LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
+                isAssistant ? LinearLayout.LayoutParams.MATCH_PARENT
+                        : LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         cardParams.setMargins(dp(2), dp(5), dp(2), dp(5));
         messageRow.addView(messageCard, cardParams);
