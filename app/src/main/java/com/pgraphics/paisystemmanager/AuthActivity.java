@@ -28,11 +28,11 @@ public class AuthActivity extends Activity {
 
     private static final String TAG = "PAI_AUTH";
 
-    private static final int BLUE = Color.rgb(20, 112, 255);
-    private static final int CYAN = Color.rgb(75, 225, 255);
-    private static final int BACKGROUND = Color.rgb(5, 42, 125);
+    private static final int BLUE = Color.rgb(35, 145, 255);
+    private static final int CYAN = Color.rgb(95, 238, 255);
+    private static final int BACKGROUND = Color.rgb(4, 65, 190);
     private static final int WHITE = Color.WHITE;
-    private static final int MUTED = Color.rgb(190, 218, 250);
+    private static final int MUTED = Color.rgb(205, 230, 255);
 
     private static final long STARTUP_ANIMATION_DURATION_MS = 2200L;
     private static final long NO_SESSION_SPLASH_DELAY_MS =
@@ -395,7 +395,7 @@ public class AuthActivity extends Activity {
 
         TextView footer = new TextView(this);
         footer.setText("POWERED BY P GRAPHICS");
-        footer.setTextColor(Color.rgb(190, 218, 250));
+        footer.setTextColor(Color.rgb(205, 230, 255));
         footer.setTextSize(11);
         footer.setGravity(Gravity.CENTER);
 
