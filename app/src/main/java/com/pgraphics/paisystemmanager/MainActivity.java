@@ -1414,7 +1414,7 @@ public class MainActivity extends Activity {
 
                         AlertDialog actions = new AlertDialog.Builder(this)
                                 .setTitle(appName)
-                                .setMessage("Choose an action for this application.")
+                                .setMessage("Manage this application. Android controls sensitive actions such as clearing another app's cache.")
                                 .setPositiveButton("Open", (actionDialog, action) -> {
                                     Intent launchIntent =
                                             getPackageManager().getLaunchIntentForPackage(packageName);
@@ -1429,17 +1429,22 @@ public class MainActivity extends Activity {
                                     }
                                 })
                                 .setNeutralButton("App Info", (actionDialog, action) -> {
-                                    try {
-                                        Intent infoIntent = new Intent(
-                                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                                android.net.Uri.parse("package:" + packageName)
-                                        );
-                                        startActivity(infoIntent);
-                                    } catch (Exception e) {
-                                        showMessage("App information is unavailable.");
+                                    openApplicationSettings(packageName);
+                                })
+                                .setNegativeButton("Clear Cache", (actionDialog, action) -> {
+                                    if (packageName.equals(getPackageName())) {
+                                        new AlertDialog.Builder(this)
+                                                .setTitle("Clear P AI cache?")
+                                                .setMessage("This removes temporary cached files only. Your account, conversations and saved app data will not be intentionally cleared.")
+                                                .setPositiveButton("Clear Cache", (confirmDialog, confirm) ->
+                                                        clearOwnApplicationCache())
+                                                .setNegativeButton("Cancel", null)
+                                                .show();
+                                    } else {
+                                        showMessage("Android must approve cache clearing. Open App Info, then Storage, then Clear cache.");
+                                        openApplicationSettings(packageName);
                                     }
                                 })
-                                .setNegativeButton("Back", null)
                                 .create();
                         actions.show();
                         PAITheme.styleDialog(actions, false);
@@ -1451,6 +1456,58 @@ public class MainActivity extends Activity {
 
         } catch (Exception e) {
             showMessage("P AI could not load the installed applications.");
+        }
+    }
+
+    private void openApplicationSettings(String packageName) {
+        try {
+            Intent infoIntent = new Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:" + packageName)
+            );
+            startActivity(infoIntent);
+        } catch (Exception e) {
+            showMessage("Application settings are unavailable.");
+        }
+    }
+
+    private void clearOwnApplicationCache() {
+        try {
+            long before = getDirectorySize(getCacheDir());
+            deleteCacheContents(getCacheDir());
+            if (getExternalCacheDir() != null) {
+                before += getDirectorySize(getExternalCacheDir());
+                deleteCacheContents(getExternalCacheDir());
+            }
+            showMessage("P AI temporary cache cleared. Freed approximately "
+                    + formatStorage(before) + ".");
+        } catch (Exception e) {
+            showMessage("P AI could not clear all temporary cache files.");
+        }
+    }
+
+    private long getDirectorySize(java.io.File directory) {
+        if (directory == null || !directory.exists()) return 0L;
+        if (directory.isFile()) return directory.length();
+        long total = 0L;
+        java.io.File[] files = directory.listFiles();
+        if (files != null) {
+            for (java.io.File file : files) total += getDirectorySize(file);
+        }
+        return total;
+    }
+
+    private void deleteCacheContents(java.io.File directory) {
+        if (directory == null || !directory.exists()) return;
+        java.io.File[] files = directory.listFiles();
+        if (files == null) return;
+        for (java.io.File file : files) {
+            if (file.isDirectory()) {
+                deleteCacheContents(file);
+            }
+            if (!file.delete() && file.exists()) {
+                throw new IllegalStateException("Unable to remove cache entry");
+            }
         }
     }
 
