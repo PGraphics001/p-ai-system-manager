@@ -1362,7 +1362,7 @@ public class MainActivity extends Activity {
 
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("P AI Tools")
-                .setItems(tools, (dialog, which) -> {
+                .setItems(tools, (clickedDialog, which) -> {
 
                     switch (which) {
 
@@ -1408,7 +1408,7 @@ public class MainActivity extends Activity {
 
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("P AI Preferences")
-                .setItems(options, (dialog, which) -> {
+                .setItems(options, (clickedDialog, which) -> {
 
                     String selected = options[which];
 
@@ -1449,7 +1449,7 @@ public class MainActivity extends Activity {
                         "The secure logout action will be connected to your existing AuthSessionManager. We will not clear your session using an unverified method."
                 )
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Continue", (dialog, which) -> {
+                .setPositiveButton("Continue", (clickedDialog, which) -> {
 
                     showMessage(
                             "Secure logout integration is pending."
