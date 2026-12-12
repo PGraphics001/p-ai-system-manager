@@ -93,11 +93,36 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           echo "Signed release APK verified."
 
+      - name: Prepare release metadata
+        id: release_metadata
+        env:
+          INPUT_TAG_NAME: ${{ inputs.tag_name }}
+          INPUT_RELEASE_NAME: ${{ inputs.release_name }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG_NAME="$(printf '%s' "$INPUT_TAG_NAME" | xargs)"
+            RELEASE_NAME="$(printf '%s' "$INPUT_RELEASE_NAME" | xargs)"
+            TAG_NAME="${TAG_NAME%.}"
+            TAG_NAME="${TAG_NAME%.}"
+            RELEASE_NAME="${RELEASE_NAME%.}"
+            RELEASE_NAME="${RELEASE_NAME%.}"
+          else
+            TAG_NAME="$GITHUB_REF_NAME"
+            RELEASE_NAME="$GITHUB_REF_NAME"
+          fi
+          if ! [[ "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid release tag '$TAG_NAME'. Use a tag such as v1.2.0 with no trailing punctuation."
+            exit 1
+          fi
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "release_name=$RELEASE_NAME" >> "$GITHUB_OUTPUT"
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag_name || github.ref_name }}
-          name: ${{ github.event_name == 'workflow_dispatch' && inputs.release_name || github.ref_name }}
+          tag_name: ${{ steps.release_metadata.outputs.tag_name }}
+          name: ${{ steps.release_metadata.outputs.release_name }}
           target_commitish: main
           generate_release_notes: true
           files: app/build/outputs/apk/release/app-release.apk
