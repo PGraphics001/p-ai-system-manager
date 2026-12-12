@@ -74,6 +74,9 @@ public class MainActivity extends Activity {
 
     private TextView statusMessage;
 
+    private AuthSessionManager sessionManager;
+    private boolean signingOut = false;
+
     // =========================================================
     // ACTIVITY LIFECYCLE
     // =========================================================
@@ -86,6 +89,8 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(BACKGROUND);
 
         getWindow().getDecorView().setSystemUiVisibility(0);
+
+        sessionManager = AuthSessionManager.getInstance(this);
 
         buildDashboard();
 
@@ -1512,10 +1517,55 @@ public class MainActivity extends Activity {
 
     private void openAccountSettings() {
 
-        showFeatureNotice(
-                "Account Settings",
-                "Your existing authentication system is preserved. Account management will be integrated without replacing AuthSessionManager."
-        );
+        if (sessionManager == null) {
+            sessionManager = AuthSessionManager.getInstance(this);
+        }
+
+        Toast.makeText(
+                this,
+                "Loading account details...",
+                Toast.LENGTH_SHORT
+        ).show();
+
+        sessionManager.getSavedAccount(result -> {
+            if (isFinishing() || isDestroyed()) return;
+
+            if (result == null || !result.success) {
+                showInformationDialog(
+                        "Account Settings",
+                        result == null || result.message == null
+                                ? "Unable to load account details. Please sign in again."
+                                : result.message
+                );
+                return;
+            }
+
+            String displayName = result.fullName == null
+                    || result.fullName.trim().isEmpty()
+                    ? "Not provided"
+                    : result.fullName;
+
+            String displayEmail = result.email == null
+                    || result.email.trim().isEmpty()
+                    ? "Not available"
+                    : result.email;
+
+            AlertDialog dialog = new AlertDialog.Builder(this)
+                    .setTitle("Account Settings")
+                    .setMessage(
+                            "ACCOUNT INFORMATION\\n\\n"
+                                    + "Name: " + displayName
+                                    + "\\nEmail: " + displayEmail
+                                    + "\\nStatus: Signed in"
+                                    + "\\n\\nYour account is protected by P AI's encrypted session storage."
+                    )
+                    .setNegativeButton("Close", null)
+                    .setPositiveButton("Log Out", (clickedDialog, which) ->
+                            showLogoutNotice())
+                    .create();
+            dialog.show();
+            PAITheme.styleDialog(dialog, false);
+        });
     }
 
     // =========================================================
@@ -1524,23 +1574,57 @@ public class MainActivity extends Activity {
 
     private void showLogoutNotice() {
 
+        if (signingOut) return;
+
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Log Out")
                 .setMessage(
-                        "The secure logout action will be connected to your existing AuthSessionManager. We will not clear your session using an unverified method."
+                        "Are you sure you want to sign out of P AI on this device?"
                 )
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Continue", (clickedDialog, which) -> {
-
-                    showMessage(
-                            "Secure logout integration is pending."
-                    );
-
-                })
+                .setPositiveButton("Log Out", (clickedDialog, which) ->
+                        performSecureLogout())
                 .create();
         dialog.show();
         PAITheme.styleDialog(dialog, false);
 
+    }
+
+    private void performSecureLogout() {
+
+        if (signingOut) return;
+
+        signingOut = true;
+        showMessage("Signing out securely...");
+
+        if (sessionManager == null) {
+            sessionManager = AuthSessionManager.getInstance(this);
+        }
+
+        sessionManager.signOut(result -> {
+            if (isFinishing() || isDestroyed()) return;
+
+            String message = result != null && result.success
+                    ? "You have been signed out."
+                    : "Your local session has been cleared. Please sign in again.";
+
+            Toast.makeText(
+                    MainActivity.this,
+                    message,
+                    Toast.LENGTH_LONG
+            ).show();
+
+            Intent intent = new Intent(
+                    MainActivity.this,
+                    AuthActivity.class
+            );
+            intent.setFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK
+                            | Intent.FLAG_ACTIVITY_CLEAR_TASK
+            );
+            startActivity(intent);
+            finish();
+        });
     }
 
     // =========================================================
