@@ -115,12 +115,13 @@ public final class UpdateManager {
                     }
 
                     if (!updateAvailable) {
-                        new AlertDialog.Builder(activity)
+                        AlertDialog dialog = new AlertDialog.Builder(activity)
                                 .setTitle("P AI is up to date")
                                 .setMessage("Installed version: " + installedVersion
                                         + "\nLatest version: " + latestVersion)
-                                .setPositiveButton("OK", null)
-                                .show();
+                                .setPositiveButton("OK", null).create();
+                        dialog.show();
+                        PAITheme.styleDialog(dialog, false);
                         return;
                     }
 
@@ -131,16 +132,18 @@ public final class UpdateManager {
                         return;
                     }
 
-                    new AlertDialog.Builder(activity)
+                    AlertDialog dialog = new AlertDialog.Builder(activity)
                             .setTitle("P AI update available")
                             .setMessage("Version " + latestVersion
                                     + " is available.\n\n"
                                     + latestName
                                     + "\n\nDownload and install the update?")
                             .setNegativeButton("Later", null)
-                            .setPositiveButton("Download", (dialog, which) ->
+                             .setPositiveButton("Download", (dialog, which) ->
                                     downloadAndInstall(activity, downloadUrl))
-                            .show();
+                            .create();
+                    dialog.show();
+                    PAITheme.styleDialog(dialog, false);
                 });
 
             } catch (Exception error) {
@@ -166,7 +169,7 @@ public final class UpdateManager {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 && !activity.getPackageManager().canRequestPackageInstalls()) {
 
-            new AlertDialog.Builder(activity)
+            AlertDialog permissionDialog = new AlertDialog.Builder(activity)
                     .setTitle("Allow P AI to install updates")
                     .setMessage("Android requires your permission to install APK updates. "
                             + "On the next screen, allow P AI System Manager to install apps, "
@@ -178,8 +181,9 @@ public final class UpdateManager {
                                 Uri.parse("package:" + activity.getPackageName())
                         );
                         activity.startActivity(settingsIntent);
-                    })
-                    .show();
+                    }).create();
+            permissionDialog.show();
+            PAITheme.styleDialog(permissionDialog, false);
             return;
         }
 
@@ -298,11 +302,12 @@ public final class UpdateManager {
             return;
         }
 
-        new AlertDialog.Builder(activity)
+        AlertDialog dialog = new AlertDialog.Builder(activity)
                 .setTitle("P AI Update Manager")
                 .setMessage(message)
-                .setPositiveButton("OK", null)
-                .show();
+                .setPositiveButton("OK", null).create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, false);
     }
 
     private static String normalizeVersion(String version) {
