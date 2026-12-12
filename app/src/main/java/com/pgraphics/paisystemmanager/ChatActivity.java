@@ -389,10 +389,10 @@ public class ChatActivity extends Activity {
         int selected = "light".equals(themeMode) ? 1 : ("system".equals(themeMode) ? 2 : 0);
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("CHOOSE THEME")
-                .setSingleChoiceItems(choices, selected, (dialog, which) -> {
+                .setSingleChoiceItems(choices, selected, (clickedDialog, which) -> {
                     themeMode = which == 1 ? "light" : (which == 2 ? "system" : "dark");
                     themePreferences.edit().putString("theme_mode", themeMode).apply();
-                    dialog.dismiss();
+                    clickedDialog.dismiss();
                     recreate();
                 })
                 .setNegativeButton("CANCEL", null)
@@ -406,7 +406,7 @@ public class ChatActivity extends Activity {
         String[] options = {"Theme", "About P AI", "Device Settings"};
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("P AI SETTINGS")
-                .setItems(options, (dialog, which) -> {
+                .setItems(options, (clickedDialog, which) -> {
                     if (which == 0) showThemeDialog();
                     else if (which == 1) PAITheme.showDialog(new AlertDialog.Builder(this)
                             .setTitle("ABOUT P AI SYSTEM MANAGER")
@@ -999,7 +999,7 @@ public class ChatActivity extends Activity {
 
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("CHAT HISTORY")
-                .setItems(titles, (dialog, which) -> showConversationOptions(ids[which]))
+                .setItems(titles, (clickedDialog, which) -> showConversationOptions(ids[which]))
                 .setNegativeButton("CLOSE", null)
                 .create();
         dialog.show();
@@ -1014,7 +1014,7 @@ public class ChatActivity extends Activity {
         String[] actions = {"OPEN CHAT", "RENAME CHAT", "DELETE CHAT"};
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(title)
-                .setItems(actions, (dialog, which) -> {
+                .setItems(actions, (clickedDialog, which) -> {
                     if (which == 0) openConversation(conversationId);
                     else if (which == 1) renameConversation(conversationId);
                     else confirmDeleteConversation(conversationId);
@@ -1059,7 +1059,7 @@ public class ChatActivity extends Activity {
                 .setTitle("RENAME CHAT")
                 .setView(holder)
                 .setNegativeButton("CANCEL", null)
-                .setPositiveButton("SAVE", (dialog, which) -> {
+                .setPositiveButton("SAVE", (clickedDialog, which) -> {
                     String name = titleInput.getText().toString().trim();
                     if (name.isEmpty()) {
                         showMessage("Chat title cannot be empty.");
@@ -1090,7 +1090,7 @@ public class ChatActivity extends Activity {
                 .setTitle("DELETE CHAT?")
                 .setMessage("Permanently delete \"" + title + "\"? This cannot be undone.")
                 .setNegativeButton("CANCEL", null)
-                .setPositiveButton("DELETE", (dialog, which) -> deleteConversation(conversationId))
+                .setPositiveButton("DELETE", (clickedDialog, which) -> deleteConversation(conversationId))
                 .create();
         dialog.show();
         PAITheme.styleDialog(dialog, lightTheme);
