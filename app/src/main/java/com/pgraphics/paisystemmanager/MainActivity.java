@@ -675,6 +675,27 @@ public class MainActivity extends Activity {
                 descriptionParams
         );
 
+        card.setClickable(true);
+        card.setFocusable(true);
+        card.setOnClickListener(v -> {
+            switch (title) {
+                case "Storage":
+                    showStorageInformation();
+                    break;
+                case "Memory":
+                    showMemoryInformation();
+                    break;
+                case "Battery":
+                    showBatteryInformation();
+                    break;
+                case "Android":
+                    showAndroidInformation();
+                    break;
+                default:
+                    break;
+            }
+        });
+
         return card;
     }
 
@@ -1193,8 +1214,8 @@ public class MainActivity extends Activity {
             TextView menuItem = createText(
                     menuItems[i],
                     14,
-                    i == 9 ? Color.rgb(255, 110, 110) : WHITE,
-                    i == 0
+                    i == 10 ? Color.rgb(255, 125, 135) : WHITE,
+                    i == 0 || i == 10
             );
 
             menuItem.setGravity(
@@ -1209,7 +1230,11 @@ public class MainActivity extends Activity {
             );
 
             menuItem.setBackground(
-                    roundedBackground(PANEL, 10, PANEL)
+                    roundedBackground(
+                            i == 10 ? Color.rgb(105, 35, 85) : PANEL,
+                            10,
+                            i == 10 ? Color.rgb(255, 125, 135) : PANEL
+                    )
             );
 
             LinearLayout.LayoutParams itemParams =
@@ -1816,6 +1841,28 @@ public class MainActivity extends Activity {
         androidValue.setText(
                 "Android " + Build.VERSION.RELEASE
         );
+    }
+
+    private void showMemoryInformation() {
+
+        try {
+            ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
+            manager.getMemoryInfo(info);
+
+            long total = info.totalMem;
+            long available = info.availMem;
+            long used = total - available;
+
+            String message = "Total RAM: " + formatStorage(total)
+                    + "\\nUsed RAM: " + formatStorage(used)
+                    + "\\nAvailable RAM: " + formatStorage(available)
+                    + "\\nMemory usage: " + ramValue.getText().toString();
+
+            showInformationDialog("Memory Information", message);
+        } catch (Exception e) {
+            showMessage("Unable to read memory information.");
+        }
     }
 
     private void showBatteryInformation() {
