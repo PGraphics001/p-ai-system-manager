@@ -200,7 +200,7 @@ public class MainActivity extends Activity {
                 dp(12)
         );
 
-        topBar.setBackgroundColor(Color.rgb(5, 76, 190));
+        topBar.setBackground(PAITheme.createTechBarBackground());
 
         // MENU BUTTON
         TextView menuButton = createText(
@@ -945,9 +945,7 @@ public class MainActivity extends Activity {
                 Gravity.CENTER_VERTICAL
         );
 
-        navigation.setBackgroundColor(
-                Color.rgb(5, 67, 165)
-        );
+        navigation.setBackground(PAITheme.createTechBarBackground());
 
         navigation.setPadding(
                 dp(5),
@@ -1808,7 +1806,11 @@ public class MainActivity extends Activity {
         GradientDrawable drawable =
                 new GradientDrawable();
 
-        drawable.setColor(backgroundColor);
+        int[] gradientColors = backgroundColor == PANEL_LIGHT
+                ? new int[] {PANEL_LIGHT, BLUE}
+                : new int[] {PANEL, PANEL_LIGHT};
+        drawable.setOrientation(GradientDrawable.Orientation.TL_BR);
+        drawable.setColors(gradientColors);
 
         drawable.setCornerRadius(
                 dp(radius)
