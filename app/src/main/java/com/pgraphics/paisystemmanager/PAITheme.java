@@ -35,6 +35,13 @@ public final class PAITheme {
         return new TechBackground();
     }
 
+    public static void showDialog(AlertDialog.Builder builder, boolean lightTheme) {
+        if (builder == null) return;
+        AlertDialog dialog = builder.create();
+        dialog.show();
+        styleDialog(dialog, lightTheme);
+    }
+
     public static void styleDialog(AlertDialog dialog, boolean lightTheme) {
         if (dialog == null) return;
         if (dialog.getWindow() != null) {
