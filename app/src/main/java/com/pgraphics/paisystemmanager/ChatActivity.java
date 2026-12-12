@@ -676,7 +676,7 @@ public class ChatActivity extends Activity {
             messageCard.setBackgroundColor(Color.TRANSPARENT);
         } else {
             messageCard.setPadding(dp(13), dp(10), dp(13), dp(8));
-            int systemColor = Color.rgb(90, 55, 90);
+            int systemColor = Color.rgb(8, 83, 175);
             messageCard.setBackground(createRoundedBackground(
                     systemColor, dp(19), systemColor, 0));
         }
