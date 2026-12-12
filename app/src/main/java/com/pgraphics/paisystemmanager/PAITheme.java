@@ -47,7 +47,7 @@ public final class PAITheme {
         }
         int primary = lightTheme ? Color.rgb(12, 45, 91) : ICE_WHITE;
         int accent = lightTheme ? ROYAL_BLUE : CYAN;
-        View title = dialog.findViewById(android.R.id.alertTitle);
+        View title = dialog.findViewById(android.R.id.title);
         if (title instanceof TextView) ((TextView) title).setTextColor(primary);
         View message = dialog.findViewById(android.R.id.message);
         if (message instanceof TextView) ((TextView) message).setTextColor(primary);
