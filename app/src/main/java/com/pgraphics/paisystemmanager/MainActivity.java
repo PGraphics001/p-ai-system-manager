@@ -1553,11 +1553,11 @@ public class MainActivity extends Activity {
             AlertDialog dialog = new AlertDialog.Builder(this)
                     .setTitle("Account Settings")
                     .setMessage(
-                            "ACCOUNT INFORMATION\\n\\n"
+                            "ACCOUNT INFORMATION\n\n"
                                     + "Name: " + displayName
-                                    + "\\nEmail: " + displayEmail
-                                    + "\\nStatus: Signed in"
-                                    + "\\n\\nYour account is protected by P AI's encrypted session storage."
+                                    + "\nEmail: " + displayEmail
+                                    + "\nStatus: Signed in"
+                                    + "\n\nYour account is protected by P AI's encrypted session storage."
                     )
                     .setNegativeButton("Close", null)
                     .setPositiveButton("Log Out", (clickedDialog, which) ->
