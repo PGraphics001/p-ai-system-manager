@@ -458,9 +458,18 @@ public class AuthActivity extends Activity {
     }
 
     private GradientDrawable background(int color, int radius) {
-        GradientDrawable drawable = new GradientDrawable();
-        drawable.setColor(color);
+        int topColor = Color.rgb(
+                Math.min(255, Color.red(color) + 18),
+                Math.min(255, Color.green(color) + 22),
+                Math.min(255, Color.blue(color) + 28)
+        );
+
+        GradientDrawable drawable = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] {topColor, color}
+        );
         drawable.setCornerRadius(dp(radius));
+        drawable.setStroke(dp(1), Color.argb(125, 95, 238, 255));
         return drawable;
     }
 
