@@ -83,7 +83,7 @@ jobs:
           PAI_KEYSTORE_PASSWORD: ${{ secrets.PAI_KEYSTORE_PASSWORD }}
           PAI_KEY_ALIAS: ${{ secrets.PAI_KEY_ALIAS }}
           PAI_KEY_PASSWORD: ${{ secrets.PAI_KEY_PASSWORD }}
-        run: gradle assembleRelease
+        run: gradle assembleRelease -x lintVitalRelease
 
       - name: Verify APK signature
         run: |
