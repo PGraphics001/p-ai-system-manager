@@ -223,7 +223,11 @@ public class ChatActivity extends Activity {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(16), dp(12), dp(16), dp(12));
-        panel.setBackgroundColor(BACKGROUND_COLOR);
+        panel.setBackground(lightTheme
+                ? new android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                        new int[]{Color.rgb(235, 245, 255), Color.rgb(216, 233, 252)})
+                : PAITheme.createTechBackground());
 
         TextView brand = new TextView(this);
         brand.setText("P AI  •  CHATS");
