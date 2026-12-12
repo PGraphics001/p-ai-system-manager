@@ -1684,6 +1684,13 @@ public class MainActivity extends Activity {
         );
         headingParams.leftMargin = dp(8);
         header.addView(heading, headingParams);
+
+        TextView refresh = createText("↻", 25, CYAN, true);
+        refresh.setGravity(Gravity.CENTER);
+        refresh.setContentDescription("Refresh device information");
+        refresh.setOnClickListener(v -> openDeviceManager());
+        header.addView(refresh, new LinearLayout.LayoutParams(dp(42), dp(44)));
+
         page.addView(header);
 
         ScrollView scroll = new ScrollView(this);
@@ -1715,6 +1722,34 @@ public class MainActivity extends Activity {
                         + "\nAPI level: " + Build.VERSION.SDK_INT
                         + "\nSecurity patch: " + Build.VERSION.SECURITY_PATCH);
 
+        String networkDetails = "Network information is currently unavailable.";
+        try {
+            android.net.ConnectivityManager connectivity =
+                    (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            android.net.NetworkInfo activeNetwork = connectivity == null
+                    ? null : connectivity.getActiveNetworkInfo();
+            if (activeNetwork != null && activeNetwork.isConnected()) {
+                String networkType;
+                if (activeNetwork.getType() == android.net.ConnectivityManager.TYPE_WIFI) {
+                    networkType = "Wi-Fi";
+                } else if (activeNetwork.getType() == android.net.ConnectivityManager.TYPE_MOBILE) {
+                    networkType = "Mobile data";
+                } else {
+                    networkType = activeNetwork.getTypeName();
+                }
+                networkDetails = "Connection: Connected"
+                        + "\nNetwork type: " + networkType
+                        + "\nInternet status: Network is active";
+            } else {
+                networkDetails = "Connection: Not connected"
+                        + "\nNetwork type: None detected"
+                        + "\nInternet status: No active network";
+            }
+        } catch (Exception ignored) {
+            networkDetails = "Unable to read network status on this device.";
+        }
+        addDeviceManagerCard(content, "⌁", "NETWORK STATUS", networkDetails);
+
         ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
         ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
         manager.getMemoryInfo(memory);
@@ -1739,13 +1774,23 @@ public class MainActivity extends Activity {
             int level = batteryIntent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
             int scale = batteryIntent.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
             int status = batteryIntent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+            int health = batteryIntent.getIntExtra(BatteryManager.EXTRA_HEALTH, -1);
+            int temperature = batteryIntent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1);
             int percent = (level >= 0 && scale > 0) ? (level * 100 / scale) : -1;
             String charging = status == BatteryManager.BATTERY_STATUS_CHARGING
                     || status == BatteryManager.BATTERY_STATUS_FULL
                     ? "Charging or full" : "Not charging";
+            String healthText = health == BatteryManager.BATTERY_HEALTH_GOOD
+                    ? "Good" : health == BatteryManager.BATTERY_HEALTH_OVERHEAT
+                    ? "Overheating warning" : health == BatteryManager.BATTERY_HEALTH_DEAD
+                    ? "Battery health warning" : "Not reported";
             batteryDetails = "Battery level: "
                     + (percent >= 0 ? percent + "%" : "Unavailable")
-                    + "\nPower status: " + charging;
+                    + "\nPower status: " + charging
+                    + "\nBattery health: " + healthText
+                    + "\nTemperature: " + (temperature >= 0
+                    ? String.format(java.util.Locale.US, "%.1f °C", temperature / 10.0)
+                    : "Not reported");
         }
         addDeviceManagerCard(content, "ϟ", "BATTERY", batteryDetails);
 
