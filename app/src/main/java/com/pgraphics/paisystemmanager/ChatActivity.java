@@ -298,6 +298,7 @@ public class ChatActivity extends Activity {
         AlertDialog drawer = new AlertDialog.Builder(this).create();
         drawer.setView(panel);
         drawer.setOnShowListener(d -> {
+            PAITheme.styleDialog(drawer, lightTheme);
             if (drawer.getWindow() != null) {
                 drawer.getWindow().setLayout((int) (getResources().getDisplayMetrics().widthPixels * 0.88f),
                         (int) (getResources().getDisplayMetrics().heightPixels * 0.82f));
@@ -381,6 +382,7 @@ public class ChatActivity extends Activity {
         });
         refresh.run();
         dialog.show();
+        PAITheme.styleDialog(dialog, lightTheme);
     }
 
     private void showThemeDialog() {
