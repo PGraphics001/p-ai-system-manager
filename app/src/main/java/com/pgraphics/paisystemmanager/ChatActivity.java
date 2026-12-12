@@ -95,16 +95,16 @@ public class ChatActivity extends Activity {
     private static final int MAX_CONTEXT_TOTAL_LENGTH = 16000;
 
     private int BACKGROUND_COLOR =
-            Color.rgb(5, 42, 125);
+            Color.rgb(4, 65, 190);
 
     private int ACCENT_COLOR =
-            Color.rgb(75, 225, 255);
+            Color.rgb(95, 238, 255);
 
     private int PANEL_COLOR =
-            Color.rgb(9, 54, 125);
+            Color.rgb(7, 65, 155);
 
     private int USER_BUBBLE_COLOR =
-            Color.rgb(11, 76, 171);
+            Color.rgb(18, 112, 225);
 
     // ---------------------------------------------------------------------
     // User interface
@@ -166,10 +166,10 @@ public class ChatActivity extends Activity {
             primaryTextColor = Color.rgb(24, 35, 49);
             secondaryTextColor = Color.rgb(75, 91, 110);
         } else {
-            BACKGROUND_COLOR = Color.rgb(8, 14, 27);
-            ACCENT_COLOR = Color.rgb(45, 174, 255);
-            PANEL_COLOR = Color.rgb(18, 29, 48);
-            USER_BUBBLE_COLOR = Color.rgb(22, 62, 96);
+            BACKGROUND_COLOR = Color.rgb(4, 65, 190);
+            ACCENT_COLOR = Color.rgb(95, 238, 255);
+            PANEL_COLOR = Color.rgb(7, 65, 155);
+            USER_BUBBLE_COLOR = Color.rgb(18, 112, 225);
             primaryTextColor = Color.WHITE;
             secondaryTextColor = Color.rgb(190, 205, 225);
         }
@@ -185,7 +185,7 @@ public class ChatActivity extends Activity {
         button.setPadding(dp(14), dp(5), dp(14), dp(5));
         button.setMinHeight(dp(46));
         button.setBackground(createRoundedBackground(PANEL_COLOR, dp(12),
-                lightTheme ? Color.rgb(220, 228, 238) : Color.rgb(70, 157, 220), dp(1)));
+                lightTheme ? Color.rgb(220, 228, 238) : Color.rgb(95, 190, 255), dp(1)));
         return button;
     }
 
@@ -282,7 +282,7 @@ public class ChatActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
         View divider = new View(this);
-        divider.setBackgroundColor(lightTheme ? Color.rgb(220, 228, 238) : Color.rgb(42, 65, 94));
+        divider.setBackgroundColor(lightTheme ? Color.rgb(220, 228, 238) : Color.rgb(24, 91, 175));
         LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
         dividerParams.setMargins(0, dp(10), 0, dp(8));
@@ -590,7 +590,7 @@ public class ChatActivity extends Activity {
         button.setMinHeight(0);
         button.setPadding(0, 0, 0, 0);
         button.setBackground(createRoundedBackground(PANEL_COLOR, dp(15),
-                Color.rgb(42, 65, 94), dp(1)));
+                Color.rgb(24, 91, 175), dp(1)));
         return button;
     }
 
@@ -605,7 +605,7 @@ public class ChatActivity extends Activity {
         button.setMinHeight(0);
         button.setPadding(0, 0, 0, 0);
         int color = "↑".equals(icon) ? ACCENT_COLOR
-                : (lightTheme ? Color.rgb(226, 234, 244) : Color.rgb(39, 54, 75));
+                : (lightTheme ? Color.rgb(226, 234, 244) : Color.rgb(12, 83, 175));
         button.setBackground(createRoundedBackground(color, dp(22), color, 0));
         return button;
     }
@@ -672,7 +672,7 @@ public class ChatActivity extends Activity {
             messageCard.setBackgroundColor(Color.TRANSPARENT);
         } else {
             messageCard.setPadding(dp(13), dp(10), dp(13), dp(8));
-            int systemColor = Color.rgb(55, 39, 45);
+            int systemColor = Color.rgb(90, 55, 90);
             messageCard.setBackground(createRoundedBackground(
                     systemColor, dp(19), systemColor, 0));
         }
