@@ -594,6 +594,55 @@ public class AuthSessionManager {
     }
 
     // =========================================================
+    // READ SAVED ACCOUNT DETAILS
+    // =========================================================
+
+    public void getSavedAccount(AuthCallback callback) {
+        executor.execute(() -> {
+            try {
+                JSONObject session = readSession();
+
+                if (session == null) {
+                    deliver(callback, failure(
+                            "No signed-in account was found."
+                    ));
+                    return;
+                }
+
+                JSONObject user = session.optJSONObject("user");
+
+                if (user == null) {
+                    deliver(callback, failure(
+                            "Account details are not available. Please sign in again."
+                    ));
+                    return;
+                }
+
+                String userId = user.optString("id", "");
+                String email = user.optString("email", "");
+                String fullName = "";
+
+                JSONObject metadata = user.optJSONObject("user_metadata");
+                if (metadata != null) {
+                    fullName = metadata.optString("full_name", "");
+                }
+
+                deliver(callback, new AuthResult(
+                        true,
+                        "Account details loaded.",
+                        userId,
+                        email,
+                        fullName,
+                        "",
+                        false
+                ));
+            } catch (Exception e) {
+                deliverFailure(callback, e);
+            }
+        });
+    }
+
+    // =========================================================
     // SUPABASE HTTP REQUEST
     // =========================================================
 
