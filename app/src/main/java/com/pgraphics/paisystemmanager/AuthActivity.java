@@ -28,11 +28,11 @@ public class AuthActivity extends Activity {
 
     private static final String TAG = "PAI_AUTH";
 
-    private static final int BLUE = Color.rgb(35, 115, 255);
-    private static final int CYAN = Color.rgb(35, 205, 255);
-    private static final int BACKGROUND = Color.rgb(7, 13, 29);
+    private static final int BLUE = Color.rgb(20, 112, 255);
+    private static final int CYAN = Color.rgb(75, 225, 255);
+    private static final int BACKGROUND = Color.rgb(5, 42, 125);
     private static final int WHITE = Color.WHITE;
-    private static final int MUTED = Color.rgb(155, 170, 195);
+    private static final int MUTED = Color.rgb(190, 218, 250);
 
     private static final long STARTUP_ANIMATION_DURATION_MS = 2200L;
     private static final long NO_SESSION_SPLASH_DELAY_MS =
@@ -130,7 +130,7 @@ public class AuthActivity extends Activity {
         splash.setOrientation(LinearLayout.VERTICAL);
         splash.setGravity(Gravity.CENTER);
         splash.setPadding(dp(24), dp(24), dp(24), dp(24));
-        splash.setBackgroundColor(BACKGROUND);
+        splash.setBackground(PAITheme.createTechBackground());
 
         // This custom view reveals the approved PNG in stages. It does not
         // redraw, recolour, crop permanently, or remove the official TM mark.
@@ -281,7 +281,7 @@ public class AuthActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
         root.setPadding(dp(24), dp(30), dp(24), dp(25));
-        root.setBackgroundColor(BACKGROUND);
+        root.setBackground(PAITheme.createTechBackground());
 
         ScrollView scrollView = new ScrollView(this);
         scrollView.setFillViewport(true);
@@ -327,7 +327,7 @@ public class AuthActivity extends Activity {
         form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(dp(20), dp(25), dp(20), dp(25));
-        form.setBackground(background(Color.rgb(19, 27, 44), 20));
+        form.setBackground(background(PAITheme.PANEL, 20));
 
         title = new TextView(this);
         title.setTextColor(WHITE);
@@ -395,7 +395,7 @@ public class AuthActivity extends Activity {
 
         TextView footer = new TextView(this);
         footer.setText("POWERED BY P GRAPHICS");
-        footer.setTextColor(Color.rgb(100, 120, 155));
+        footer.setTextColor(Color.rgb(190, 218, 250));
         footer.setTextSize(11);
         footer.setGravity(Gravity.CENTER);
 
@@ -431,7 +431,7 @@ public class AuthActivity extends Activity {
         input.setTextSize(15);
         input.setSingleLine(true);
         input.setPadding(dp(15), 0, dp(15), 0);
-        input.setBackground(background(Color.rgb(29, 40, 61), 10));
+        input.setBackground(background(PAITheme.PANEL_LIGHT, 10));
 
         LinearLayout.LayoutParams params =
                 new LinearLayout.LayoutParams(
