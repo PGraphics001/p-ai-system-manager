@@ -1415,6 +1415,50 @@ public class MainActivity extends Activity {
             summary.setPadding(0, 0, 0, dp(10));
             panel.addView(summary);
 
+            LinearLayout maintenanceRow = new LinearLayout(this);
+            maintenanceRow.setOrientation(LinearLayout.HORIZONTAL);
+            maintenanceRow.setGravity(Gravity.CENTER_VERTICAL);
+            maintenanceRow.setPadding(dp(12), dp(9), dp(10), dp(9));
+            maintenanceRow.setBackground(roundedBackground(PANEL_LIGHT, 12, CYAN));
+
+            TextView cacheStatus = createText(
+                    "P AI cache: " + formatStorage(
+                            getDirectorySize(getCacheDir())
+                                    + getDirectorySize(getExternalCacheDir())),
+                    12, WHITE, true
+            );
+            maintenanceRow.addView(cacheStatus, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1
+            ));
+
+            TextView clearCache = createText("CLEAR", 11, CYAN, true);
+            clearCache.setGravity(Gravity.CENTER);
+            clearCache.setPadding(dp(12), dp(8), dp(12), dp(8));
+            clearCache.setBackground(roundedBackground(PANEL, 10, CYAN));
+            clearCache.setClickable(true);
+            clearCache.setFocusable(true);
+            clearCache.setOnClickListener(v -> {
+                AlertDialog confirm = new AlertDialog.Builder(this)
+                        .setTitle("Clear P AI cache?")
+                        .setMessage("This removes temporary cache files only. Your account, settings and saved conversations are preserved.")
+                        .setPositiveButton("Clear cache", (dialog, which) -> {
+                            clearOwnApplicationCache();
+                            cacheStatus.setText("P AI cache: " + formatStorage(
+                                    getDirectorySize(getCacheDir())
+                                            + getDirectorySize(getExternalCacheDir())));
+                        })
+                        .setNegativeButton("Cancel", null)
+                        .create();
+                confirm.show();
+                PAITheme.styleDialog(confirm, false);
+            });
+            maintenanceRow.addView(clearCache);
+            LinearLayout.LayoutParams maintenanceParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            maintenanceParams.bottomMargin = dp(10);
+            panel.addView(maintenanceRow, maintenanceParams);
+
             android.widget.EditText search = new android.widget.EditText(this);
             search.setSingleLine(true);
             search.setTextSize(14);
@@ -1469,6 +1513,8 @@ public class MainActivity extends Activity {
                         }
                     }
                     adapter.notifyDataSetChanged();
+                    summary.setText(filteredApps.size() + " of " + apps.size()
+                            + " applications shown");
                 }
 
                 @Override
