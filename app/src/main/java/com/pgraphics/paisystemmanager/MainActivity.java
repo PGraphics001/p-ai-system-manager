@@ -34,25 +34,25 @@ public class MainActivity extends Activity {
     // =========================================================
 
     private static final int BACKGROUND =
-            Color.rgb(5, 42, 125);
+            Color.rgb(4, 65, 190);
 
     private static final int PANEL =
-            Color.rgb(9, 54, 125);
+            Color.rgb(7, 65, 155);
 
     private static final int PANEL_LIGHT =
-            Color.rgb(13, 78, 164);
+            Color.rgb(12, 100, 205);
 
     private static final int BLUE =
-            Color.rgb(20, 112, 255);
+            Color.rgb(35, 145, 255);
 
     private static final int CYAN =
-            Color.rgb(75, 225, 255);
+            Color.rgb(95, 238, 255);
 
     private static final int WHITE =
             Color.rgb(245, 249, 255);
 
     private static final int MUTED =
-            Color.rgb(190, 218, 250);
+            Color.rgb(205, 230, 255);
 
     private static final int GREEN =
             Color.rgb(65, 215, 145);
@@ -200,7 +200,7 @@ public class MainActivity extends Activity {
                 dp(12)
         );
 
-        topBar.setBackgroundColor(Color.rgb(6, 53, 135));
+        topBar.setBackgroundColor(Color.rgb(5, 76, 190));
 
         // MENU BUTTON
         TextView menuButton = createText(
@@ -946,7 +946,7 @@ public class MainActivity extends Activity {
         );
 
         navigation.setBackgroundColor(
-                Color.rgb(7, 48, 116)
+                Color.rgb(5, 67, 165)
         );
 
         navigation.setPadding(
