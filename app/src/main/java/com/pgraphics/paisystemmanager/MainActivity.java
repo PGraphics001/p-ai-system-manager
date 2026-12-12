@@ -1398,65 +1398,195 @@ public class MainActivity extends Activity {
                 return;
             }
 
-            String[] appNames = new String[apps.size()];
-            for (int i = 0; i < apps.size(); i++) {
-                appNames[i] = apps.get(i).loadLabel(getPackageManager()).toString();
+            final java.util.ArrayList<android.content.pm.ResolveInfo> filteredApps =
+                    new java.util.ArrayList<>(apps);
+            final android.widget.ArrayAdapter<String> adapter =
+                    new android.widget.ArrayAdapter<>(this,
+                            android.R.layout.simple_list_item_1);
+
+            LinearLayout panel = new LinearLayout(this);
+            panel.setOrientation(LinearLayout.VERTICAL);
+            panel.setPadding(dp(16), dp(10), dp(16), dp(8));
+
+            TextView summary = createText(
+                    apps.size() + " launchable applications • Search by app or package name",
+                    11, MUTED, false
+            );
+            summary.setPadding(0, 0, 0, dp(10));
+            panel.addView(summary);
+
+            android.widget.EditText search = new android.widget.EditText(this);
+            search.setSingleLine(true);
+            search.setTextSize(14);
+            search.setTextColor(WHITE);
+            search.setHintTextColor(MUTED);
+            search.setHint("Search installed applications");
+            search.setPadding(dp(12), dp(8), dp(12), dp(8));
+            search.setBackground(roundedBackground(PANEL_LIGHT, 12, CYAN));
+            panel.addView(search, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
+            ));
+
+            android.widget.ListView list = new android.widget.ListView(this);
+            list.setAdapter(adapter);
+            list.setDividerHeight(dp(1));
+            list.setDivider(new android.graphics.drawable.ColorDrawable(
+                    Color.argb(70, 120, 210, 255)));
+            panel.addView(list, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(390)
+            ));
+
+            for (android.content.pm.ResolveInfo app : apps) {
+                adapter.add(app.loadLabel(getPackageManager()).toString());
             }
 
-            AlertDialog dialog = new AlertDialog.Builder(this)
-                    .setTitle("App Manager • " + apps.size() + " apps")
-                    .setItems(appNames, (clickedDialog, which) -> {
-                        if (which < 0 || which >= apps.size()) return;
+            final AlertDialog[] appDialog = new AlertDialog[1];
+            list.setOnItemClickListener((parent, view, position, id) -> {
+                if (position >= 0 && position < filteredApps.size()) {
+                    android.content.pm.ResolveInfo selected = filteredApps.get(position);
+                    String appName = selected.loadLabel(getPackageManager()).toString();
+                    showAppManagementActions(appName, selected.activityInfo.packageName);
+                }
+            });
 
-                        android.content.pm.ResolveInfo selected = apps.get(which);
-                        String packageName = selected.activityInfo.packageName;
-                        String appName = selected.loadLabel(getPackageManager()).toString();
+            search.addTextChangedListener(new android.text.TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
 
-                        AlertDialog actions = new AlertDialog.Builder(this)
-                                .setTitle(appName)
-                                .setMessage("Manage this application. Android controls sensitive actions such as clearing another app's cache.")
-                                .setPositiveButton("Open", (actionDialog, action) -> {
-                                    Intent launchIntent =
-                                            getPackageManager().getLaunchIntentForPackage(packageName);
-                                    if (launchIntent != null) {
-                                        try {
-                                            startActivity(launchIntent);
-                                        } catch (Exception e) {
-                                            showMessage("This application could not be opened.");
-                                        }
-                                    } else {
-                                        showMessage("No launch activity is available for this app.");
-                                    }
-                                })
-                                .setNeutralButton("App Info", (actionDialog, action) -> {
-                                    openApplicationSettings(packageName);
-                                })
-                                .setNegativeButton("Clear Cache", (actionDialog, action) -> {
-                                    if (packageName.equals(getPackageName())) {
-                                        new AlertDialog.Builder(this)
-                                                .setTitle("Clear P AI cache?")
-                                                .setMessage("This removes temporary cached files only. Your account, conversations and saved app data will not be intentionally cleared.")
-                                                .setPositiveButton("Clear Cache", (confirmDialog, confirm) ->
-                                                        clearOwnApplicationCache())
-                                                .setNegativeButton("Cancel", null)
-                                                .show();
-                                    } else {
-                                        showMessage("Android must approve cache clearing. Open App Info, then Storage, then Clear cache.");
-                                        openApplicationSettings(packageName);
-                                    }
-                                })
-                                .create();
-                        actions.show();
-                        PAITheme.styleDialog(actions, false);
-                    })
+                @Override
+                public void onTextChanged(CharSequence text, int start, int before, int count) {
+                    String query = text.toString().trim().toLowerCase(java.util.Locale.ROOT);
+                    filteredApps.clear();
+                    adapter.clear();
+
+                    for (android.content.pm.ResolveInfo app : apps) {
+                        String label = app.loadLabel(getPackageManager()).toString();
+                        String packageName = app.activityInfo.packageName;
+                        if (label.toLowerCase(java.util.Locale.ROOT).contains(query)
+                                || packageName.toLowerCase(java.util.Locale.ROOT).contains(query)) {
+                            filteredApps.add(app);
+                            adapter.add(label);
+                        }
+                    }
+                    adapter.notifyDataSetChanged();
+                }
+
+                @Override
+                public void afterTextChanged(android.text.Editable text) { }
+            });
+
+            appDialog[0] = new AlertDialog.Builder(this)
+                    .setTitle("P AI APP MANAGER")
+                    .setView(panel)
                     .setNegativeButton("Close", null)
                     .create();
-            dialog.show();
-            PAITheme.styleDialog(dialog, false);
+            appDialog[0].show();
+            PAITheme.styleDialog(appDialog[0], false);
 
         } catch (Exception e) {
             showMessage("P AI could not load the installed applications.");
         }
+    }
+
+    private void showAppManagementActions(String appName, String packageName) {
+        final String[] choices = packageName.equals(getPackageName())
+                ? new String[] {"Open application", "Application details", "Clear P AI cache"}
+                : new String[] {"Open application", "Application details", "Clear cache instructions", "Uninstall application"};
+
+        AlertDialog actions = new AlertDialog.Builder(this)
+                .setTitle(appName)
+                .setItems(choices, (dialog, which) -> {
+                    if (which == 0) {
+                        Intent launchIntent = getPackageManager()
+                                .getLaunchIntentForPackage(packageName);
+                        if (launchIntent != null) {
+                            try {
+                                startActivity(launchIntent);
+                            } catch (Exception e) {
+                                showMessage("This application could not be opened.");
+                            }
+                        } else {
+                            showMessage("No launch activity is available for this app.");
+                        }
+                    } else if (which == 1) {
+                        showApplicationDetails(appName, packageName);
+                    } else if (packageName.equals(getPackageName())) {
+                        new AlertDialog.Builder(this)
+                                .setTitle("Clear P AI cache?")
+                                .setMessage("Only temporary cache files will be removed. Your account and saved conversations are not intentionally deleted.")
+                                .setPositiveButton("Clear Cache", (confirmDialog, confirm) ->
+                                        clearOwnApplicationCache())
+                                .setNegativeButton("Cancel", null)
+                                .show();
+                    } else if (which == 2) {
+                        showMessage("Android controls cache removal for other apps. Open App Info, choose Storage, then Clear cache.");
+                        openApplicationSettings(packageName);
+                    } else if (which == 3) {
+                        requestApplicationUninstall(appName, packageName);
+                    }
+                })
+                .setNegativeButton("Back", null)
+                .create();
+        actions.show();
+        PAITheme.styleDialog(actions, false);
+    }
+
+    private void showApplicationDetails(String appName, String packageName) {
+        try {
+            android.content.pm.PackageInfo info =
+                    getPackageManager().getPackageInfo(packageName, 0);
+            String version = info.versionName == null ? "Not provided" : info.versionName;
+            long versionCode = Build.VERSION.SDK_INT >= 28
+                    ? info.getLongVersionCode() : info.versionCode;
+            String installed = android.text.format.DateFormat.format(
+                    "dd MMM yyyy, HH:mm", info.firstInstallTime).toString();
+            String updated = android.text.format.DateFormat.format(
+                    "dd MMM yyyy, HH:mm", info.lastUpdateTime).toString();
+
+            String details = "Application: " + appName
+                    + "\nPackage: " + packageName
+                    + "\nVersion: " + version
+                    + "\nVersion code: " + versionCode
+                    + "\nInstalled: " + installed
+                    + "\nLast updated: " + updated
+                    + "\nSystem application: "
+                    + ((info.applicationInfo.flags
+                    & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 ? "Yes" : "No");
+
+            AlertDialog detailDialog = new AlertDialog.Builder(this)
+                    .setTitle("APPLICATION DETAILS")
+                    .setMessage(details)
+                    .setPositiveButton("Open App Info", (dialog, which) ->
+                            openApplicationSettings(packageName))
+                    .setNegativeButton("Close", null)
+                    .create();
+            detailDialog.show();
+            PAITheme.styleDialog(detailDialog, false);
+        } catch (Exception e) {
+            showMessage("Application details could not be read.");
+        }
+    }
+
+    private void requestApplicationUninstall(String appName, String packageName) {
+        if (packageName.equals(getPackageName())) {
+            showMessage("P AI cannot uninstall itself from inside its own App Manager.");
+            return;
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("Uninstall " + appName + "?")
+                .setMessage("Android will show its official uninstall confirmation. System and protected apps may not be removable.")
+                .setPositiveButton("Continue", (dialog, which) -> {
+                    try {
+                        Intent uninstall = new Intent(Intent.ACTION_DELETE,
+                                android.net.Uri.parse("package:" + packageName));
+                        startActivity(uninstall);
+                    } catch (Exception e) {
+                        showMessage("Android does not allow this application to be uninstalled here.");
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private void openApplicationSettings(String packageName) {
