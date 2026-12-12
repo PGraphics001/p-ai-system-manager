@@ -1688,8 +1688,12 @@ public class MainActivity extends Activity {
         TextView refresh = createText("↻", 25, CYAN, true);
         refresh.setGravity(Gravity.CENTER);
         refresh.setContentDescription("Refresh device information");
+        refresh.setGravity(Gravity.CENTER);
+        refresh.setBackground(roundedBackground(PANEL_LIGHT, 12, CYAN));
+        refresh.setClickable(true);
+        refresh.setFocusable(true);
         refresh.setOnClickListener(v -> openDeviceManager());
-        header.addView(refresh, new LinearLayout.LayoutParams(dp(42), dp(44)));
+        header.addView(refresh, new LinearLayout.LayoutParams(dp(42), dp(42)));
 
         page.addView(header);
 
@@ -1799,6 +1803,21 @@ public class MainActivity extends Activity {
         addDeviceManagerCard(content, "▧", "DISPLAY",
                 "Resolution: " + metrics.widthPixels + " × " + metrics.heightPixels
                         + "\nDensity: " + metrics.densityDpi + " dpi");
+
+        int ramUsedPercent = memory.totalMem > 0
+                ? (int) (memoryUsed * 100 / memory.totalMem) : 0;
+        int storageUsedPercent = storageTotal > 0
+                ? (int) ((storageTotal - storageFree) * 100 / storageTotal) : 0;
+        String diagnosticSummary = "RAM usage: " + ramUsedPercent + "%"
+                + (ramUsedPercent >= 90 ? " (High usage)" : " (Normal)")
+                + "\nStorage usage: " + storageUsedPercent + "%"
+                + (storageUsedPercent >= 90 ? " (Low space warning)" : " (Available)")
+                + "\nBattery reading: " + (batteryIntent != null ? "Available" : "Unavailable")
+                + "\nNetwork reading: "
+                + (!networkDetails.contains("unavailable")
+                && !networkDetails.contains("Unable to read")
+                ? "Available" : "Unavailable");
+        addDeviceManagerCard(content, "✓", "DEVICE HEALTH CHECK", diagnosticSummary);
 
         TextView controlsTitle = createText("SYSTEM CONTROLS", 13, CYAN, true);
         LinearLayout.LayoutParams controlsParams = new LinearLayout.LayoutParams(
