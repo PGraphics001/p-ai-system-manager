@@ -1855,9 +1855,9 @@ public class MainActivity extends Activity {
             long used = total - available;
 
             String message = "Total RAM: " + formatStorage(total)
-                    + "\\nUsed RAM: " + formatStorage(used)
-                    + "\\nAvailable RAM: " + formatStorage(available)
-                    + "\\nMemory usage: " + ramValue.getText().toString();
+                    + "\nUsed RAM: " + formatStorage(used)
+                    + "\nAvailable RAM: " + formatStorage(available)
+                    + "\nMemory usage: " + ramValue.getText().toString();
 
             showInformationDialog("Memory Information", message);
         } catch (Exception e) {
