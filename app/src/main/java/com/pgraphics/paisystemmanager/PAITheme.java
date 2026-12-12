@@ -21,13 +21,13 @@ import android.widget.TextView;
  * Draws a vivid blue technology field with restrained circuit traces.
  */
 public final class PAITheme {
-    public static final int ELECTRIC_BLUE = Color.rgb(20, 112, 255);
-    public static final int ROYAL_BLUE = Color.rgb(8, 65, 178);
-    public static final int CYAN = Color.rgb(75, 225, 255);
+    public static final int ELECTRIC_BLUE = Color.rgb(35, 145, 255);
+    public static final int ROYAL_BLUE = Color.rgb(5, 82, 205);
+    public static final int CYAN = Color.rgb(95, 238, 255);
     public static final int ICE_WHITE = Color.rgb(245, 250, 255);
-    public static final int PANEL = Color.rgb(9, 54, 125);
-    public static final int PANEL_LIGHT = Color.rgb(13, 78, 164);
-    public static final int MUTED = Color.rgb(190, 218, 250);
+    public static final int PANEL = Color.rgb(7, 65, 155);
+    public static final int PANEL_LIGHT = Color.rgb(12, 100, 205);
+    public static final int MUTED = Color.rgb(205, 230, 255);
 
     private PAITheme() { }
 
@@ -88,16 +88,16 @@ public final class PAITheme {
 
             paint.setShader(new LinearGradient(0, 0, w * 0.75f, h,
                     new int[] {
-                            Color.rgb(5, 42, 125),
-                            Color.rgb(9, 91, 205),
-                            Color.rgb(4, 34, 105)
+                            Color.rgb(4, 65, 190),
+                            Color.rgb(8, 118, 245),
+                            Color.rgb(5, 54, 165)
                     }, null, Shader.TileMode.CLAMP));
             canvas.drawRect(b, paint);
             paint.setShader(null);
 
             // Fine digital grid: visible enough to signal technology, quiet
             // enough to keep labels and controls easy to read.
-            paint.setColor(Color.argb(24, 120, 220, 255));
+            paint.setColor(Color.argb(34, 155, 235, 255));
             paint.setStrokeWidth(1f);
             float step = Math.max(34f, w / 12f);
             for (float x = step; x < w; x += step) {
@@ -108,7 +108,7 @@ public final class PAITheme {
             }
 
             // Circuit paths and junctions around the outer field.
-            paint.setColor(Color.argb(75, 100, 231, 255));
+            paint.setColor(Color.argb(105, 120, 240, 255));
             paint.setStrokeWidth(1.8f);
             paint.setStyle(Paint.Style.STROKE);
             path.reset();
