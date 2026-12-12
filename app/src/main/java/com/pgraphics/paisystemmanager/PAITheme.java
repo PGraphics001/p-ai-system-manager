@@ -35,6 +35,19 @@ public final class PAITheme {
         return new TechBackground();
     }
 
+    /** Refined blue gradient for navigation bars and command surfaces. */
+    public static GradientDrawable createTechBarBackground() {
+        GradientDrawable bar = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] {
+                        Color.rgb(3, 55, 160),
+                        Color.rgb(8, 112, 235),
+                        Color.rgb(3, 65, 175)
+                });
+        bar.setStroke(1, Color.argb(150, 95, 238, 255));
+        return bar;
+    }
+
     public static void showDialog(AlertDialog.Builder builder, boolean lightTheme) {
         if (builder == null) return;
         AlertDialog dialog = builder.create();
