@@ -1072,7 +1072,7 @@ public class MainActivity extends Activity {
         };
 
         AlertDialog.Builder builder =
-                PAITheme.showDialog(new AlertDialog.Builder(this);
+                new AlertDialog.Builder(this);
 
         LinearLayout drawer = new LinearLayout(this);
 
@@ -1188,7 +1188,8 @@ public class MainActivity extends Activity {
                 dp(8)
         );
 
-        dialog, false);
+        dialog.show();
+        PAITheme.styleDialog(dialog, false);
     }
 
     // =========================================================
@@ -1359,7 +1360,7 @@ public class MainActivity extends Activity {
                 "System Settings"
         };
 
-        PAITheme.showDialog(new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("P AI Tools")
                 .setItems(tools, (dialog, which) -> {
 
@@ -1384,7 +1385,10 @@ public class MainActivity extends Activity {
 
                 })
                 .setNegativeButton("Close", null)
-                , false);
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, false);
+
     }
 
     // =========================================================
@@ -1402,7 +1406,7 @@ public class MainActivity extends Activity {
                 "Account Settings"
         };
 
-        PAITheme.showDialog(new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("P AI Preferences")
                 .setItems(options, (dialog, which) -> {
 
@@ -1415,7 +1419,10 @@ public class MainActivity extends Activity {
 
                 })
                 .setNegativeButton("Close", null)
-                , false);
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, false);
+
     }
 
     // =========================================================
@@ -1436,7 +1443,7 @@ public class MainActivity extends Activity {
 
     private void showLogoutNotice() {
 
-        PAITheme.showDialog(new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Log Out")
                 .setMessage(
                         "The secure logout action will be connected to your existing AuthSessionManager. We will not clear your session using an unverified method."
@@ -1449,7 +1456,10 @@ public class MainActivity extends Activity {
                     );
 
                 })
-                , false);
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, false);
+
     }
 
     // =========================================================
@@ -1458,13 +1468,16 @@ public class MainActivity extends Activity {
 
     private void showHelpAndAbout() {
 
-        PAITheme.showDialog(new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("About P AI System Manager")
                 .setMessage(
                         "P AI System Manager\n\nYour intelligent personal assistant and device manager.\n\nVersion 1.2.0\n\nDeveloped by P Graphics."
                 )
                 .setPositiveButton("Close", null)
-                , false);
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, false);
+
     }
 
     // =========================================================
@@ -1673,11 +1686,14 @@ public class MainActivity extends Activity {
             String message
     ) {
 
-        PAITheme.showDialog(new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setMessage(message)
                 .setPositiveButton("Close", null)
-                , false);
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, false);
+
     }
 
     // =========================================================
