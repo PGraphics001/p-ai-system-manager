@@ -3,6 +3,8 @@
 
     <!-- INTERNET AND NETWORK ACCESS -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Required for user-approved in-app APK updates -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- MICROPHONE ACCESS -->
