@@ -34,25 +34,25 @@ public class MainActivity extends Activity {
     // =========================================================
 
     private static final int BACKGROUND =
-            Color.rgb(7, 13, 29);
+            Color.rgb(5, 42, 125);
 
     private static final int PANEL =
-            Color.rgb(17, 29, 49);
+            Color.rgb(9, 54, 125);
 
     private static final int PANEL_LIGHT =
-            Color.rgb(23, 39, 64);
+            Color.rgb(13, 78, 164);
 
     private static final int BLUE =
-            Color.rgb(35, 115, 255);
+            Color.rgb(20, 112, 255);
 
     private static final int CYAN =
-            Color.rgb(35, 205, 255);
+            Color.rgb(75, 225, 255);
 
     private static final int WHITE =
             Color.rgb(245, 249, 255);
 
     private static final int MUTED =
-            Color.rgb(151, 169, 195);
+            Color.rgb(190, 218, 250);
 
     private static final int GREEN =
             Color.rgb(65, 215, 145);
@@ -107,7 +107,7 @@ public class MainActivity extends Activity {
 
         screenRoot = new FrameLayout(this);
 
-        screenRoot.setBackgroundColor(BACKGROUND);
+        screenRoot.setBackground(PAITheme.createTechBackground());
 
         mainLayout = new LinearLayout(this);
 
@@ -115,7 +115,7 @@ public class MainActivity extends Activity {
                 LinearLayout.VERTICAL
         );
 
-        mainLayout.setBackgroundColor(BACKGROUND);
+        mainLayout.setBackgroundColor(Color.TRANSPARENT);
 
         screenRoot.addView(
                 mainLayout,
@@ -200,7 +200,7 @@ public class MainActivity extends Activity {
                 dp(12)
         );
 
-        topBar.setBackgroundColor(BACKGROUND);
+        topBar.setBackgroundColor(Color.rgb(6, 53, 135));
 
         // MENU BUTTON
         TextView menuButton = createText(
@@ -330,7 +330,7 @@ public class MainActivity extends Activity {
         View divider = new View(this);
 
         divider.setBackgroundColor(
-                Color.rgb(29, 53, 82)
+                Color.rgb(65, 171, 235)
         );
 
         mainLayout.addView(
@@ -946,7 +946,7 @@ public class MainActivity extends Activity {
         );
 
         navigation.setBackgroundColor(
-                Color.rgb(12, 22, 39)
+                Color.rgb(7, 48, 116)
         );
 
         navigation.setPadding(
