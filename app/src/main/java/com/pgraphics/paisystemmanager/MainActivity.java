@@ -567,6 +567,26 @@ public class MainActivity extends Activity {
     // =========================================================
 
     // =========================================================
+    // BRANDED ICON TILE
+    // =========================================================
+
+    private View createIconTile(String icon, int iconColor, int size) {
+        FrameLayout tile = new FrameLayout(this);
+        tile.setBackground(roundedBackground(PANEL_LIGHT, 12, CYAN));
+
+        TextView iconView = createText(icon, size >= 44 ? 25 : 21,
+                iconColor, true);
+        iconView.setGravity(Gravity.CENTER);
+
+        tile.addView(iconView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        return tile;
+    }
+
+    // =========================================================
     // INFORMATION CARD
     // =========================================================
 
@@ -594,14 +614,10 @@ public class MainActivity extends Activity {
                 roundedBackground(PANEL, 14, PANEL_LIGHT)
         );
 
-        TextView iconView = createText(
-                icon,
-                21,
-                CYAN,
-                true
+        card.addView(
+                createIconTile(icon, CYAN, 38),
+                new LinearLayout.LayoutParams(dp(38), dp(38))
         );
-
-        card.addView(iconView);
 
         TextView titleView = createText(
                 title,
@@ -816,14 +832,10 @@ public class MainActivity extends Activity {
 
         card.setFocusable(true);
 
-        TextView iconView = createText(
-                icon,
-                25,
-                iconColor,
-                true
+        card.addView(
+                createIconTile(icon, iconColor, 44),
+                new LinearLayout.LayoutParams(dp(44), dp(44))
         );
-
-        card.addView(iconView);
 
         TextView titleView = createText(
                 title,
