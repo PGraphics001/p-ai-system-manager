@@ -11,6 +11,9 @@ on:
         description: "Release title"
         required: true
         type: string
+  push:
+    tags:
+      - "v*"
 
 permissions:
   contents: write
@@ -66,6 +69,15 @@ jobs:
           printf '%s' "$PAI_KEYSTORE_BASE64" | base64 --decode > app/release-key.jks
           test -s app/release-key.jks
 
+      - name: Verify release signing key
+        env:
+          PAI_KEYSTORE_PASSWORD: ${{ secrets.PAI_KEYSTORE_PASSWORD }}
+          PAI_KEY_ALIAS: ${{ secrets.PAI_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          keytool -list -keystore app/release-key.jks -storepass "$PAI_KEYSTORE_PASSWORD" -alias "$PAI_KEY_ALIAS" >/dev/null
+          echo "Release keystore and alias verified."
+
       - name: Build signed release APK
         env:
           PAI_KEYSTORE_PASSWORD: ${{ secrets.PAI_KEYSTORE_PASSWORD }}
@@ -73,11 +85,19 @@ jobs:
           PAI_KEY_PASSWORD: ${{ secrets.PAI_KEY_PASSWORD }}
         run: gradle assembleRelease
 
+      - name: Verify APK signature
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          apksigner verify --verbose "$APK"
+          echo "Signed release APK verified."
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.tag_name }}
-          name: ${{ inputs.release_name }}
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag_name || github.ref_name }}
+          name: ${{ github.event_name == 'workflow_dispatch' && inputs.release_name || github.ref_name }}
           target_commitish: main
           generate_release_notes: true
           files: app/build/outputs/apk/release/app-release.apk
