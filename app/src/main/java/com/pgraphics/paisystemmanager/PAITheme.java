@@ -1,5 +1,6 @@
 package com.pgraphics.paisystemmanager;
 
+import android.app.AlertDialog;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -9,6 +10,11 @@ import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.LinearGradient;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.view.View;
+import android.widget.Button;
+import android.widget.ListView;
+import android.widget.TextView;
 
 /**
  * Shared visual foundation for the P AI System Manager interface.
@@ -28,6 +34,39 @@ public final class PAITheme {
     public static Drawable createTechBackground() {
         return new TechBackground();
     }
+
+    public static void styleDialog(AlertDialog dialog, boolean lightTheme) {
+        if (dialog == null) return;
+        if (dialog.getWindow() != null) {
+            GradientDrawable surface = new GradientDrawable();
+            surface.setColor(lightTheme ? Color.rgb(239, 247, 255) : PANEL);
+            surface.setCornerRadius(22f);
+            surface.setStroke(2, lightTheme ? ELECTRIC_BLUE : CYAN);
+            dialog.getWindow().setBackgroundDrawable(surface);
+            dialog.getWindow().setDimAmount(0.68f);
+        }
+        int primary = lightTheme ? Color.rgb(12, 45, 91) : ICE_WHITE;
+        int accent = lightTheme ? ROYAL_BLUE : CYAN;
+        View title = dialog.findViewById(android.R.id.alertTitle);
+        if (title instanceof TextView) ((TextView) title).setTextColor(primary);
+        View message = dialog.findViewById(android.R.id.message);
+        if (message instanceof TextView) ((TextView) message).setTextColor(primary);
+        Button positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        Button negative = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+        Button neutral = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+        if (positive != null) positive.setTextColor(accent);
+        if (negative != null) negative.setTextColor(accent);
+        if (neutral != null) neutral.setTextColor(accent);
+        ListView list = dialog.getListView();
+        if (list != null) {
+            list.setBackgroundColor(lightTheme ? Color.rgb(239, 247, 255) : PANEL);
+            for (int i = 0; i < list.getChildCount(); i++) {
+                View child = list.getChildAt(i);
+                if (child instanceof TextView) ((TextView) child).setTextColor(primary);
+            }
+        }
+    }
+
 
     private static final class TechBackground extends Drawable {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
