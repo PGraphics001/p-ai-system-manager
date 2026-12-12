@@ -616,8 +616,21 @@ public class ChatActivity extends Activity {
 
     private GradientDrawable createRoundedBackground(int color, int radius,
                                                        int strokeColor, int strokeWidth) {
-        GradientDrawable drawable = new GradientDrawable();
-        drawable.setColor(color);
+        GradientDrawable drawable;
+        if (lightTheme) {
+            drawable = new GradientDrawable();
+            drawable.setColor(color);
+        } else {
+            // Give dark-mode controls a subtle electric-blue depth instead of
+            // flat blocks, while keeping the existing shape and dimensions.
+            int topColor = Color.rgb(
+                    Math.min(255, Color.red(color) + 14),
+                    Math.min(255, Color.green(color) + 24),
+                    Math.min(255, Color.blue(color) + 34));
+            drawable = new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[] {topColor, color});
+        }
         drawable.setCornerRadius(radius);
         if (strokeWidth > 0) drawable.setStroke(strokeWidth, strokeColor);
         return drawable;
