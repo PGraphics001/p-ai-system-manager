@@ -1379,18 +1379,78 @@ public class MainActivity extends Activity {
     private void openAppManager() {
 
         try {
+            Intent launcherIntent = new Intent(Intent.ACTION_MAIN);
+            launcherIntent.addCategory(Intent.CATEGORY_LAUNCHER);
 
-            Intent intent = new Intent(
-                    Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS
+            java.util.List<android.content.pm.ResolveInfo> apps =
+                    getPackageManager().queryIntentActivities(launcherIntent, 0);
+
+            java.util.Collections.sort(apps, (first, second) ->
+                    String.CASE_INSENSITIVE_ORDER.compare(
+                            first.loadLabel(getPackageManager()).toString(),
+                            second.loadLabel(getPackageManager()).toString()
+                    )
             );
 
-            startActivity(intent);
+            if (apps.isEmpty()) {
+                showInformationDialog("App Manager",
+                        "No launchable applications were found.");
+                return;
+            }
+
+            String[] appNames = new String[apps.size()];
+            for (int i = 0; i < apps.size(); i++) {
+                appNames[i] = apps.get(i).loadLabel(getPackageManager()).toString();
+            }
+
+            AlertDialog dialog = new AlertDialog.Builder(this)
+                    .setTitle("App Manager • " + apps.size() + " apps")
+                    .setItems(appNames, (clickedDialog, which) -> {
+                        if (which < 0 || which >= apps.size()) return;
+
+                        android.content.pm.ResolveInfo selected = apps.get(which);
+                        String packageName = selected.activityInfo.packageName;
+                        String appName = selected.loadLabel(getPackageManager()).toString();
+
+                        AlertDialog actions = new AlertDialog.Builder(this)
+                                .setTitle(appName)
+                                .setMessage("Choose an action for this application.")
+                                .setPositiveButton("Open", (actionDialog, action) -> {
+                                    Intent launchIntent =
+                                            getPackageManager().getLaunchIntentForPackage(packageName);
+                                    if (launchIntent != null) {
+                                        try {
+                                            startActivity(launchIntent);
+                                        } catch (Exception e) {
+                                            showMessage("This application could not be opened.");
+                                        }
+                                    } else {
+                                        showMessage("No launch activity is available for this app.");
+                                    }
+                                })
+                                .setNeutralButton("App Info", (actionDialog, action) -> {
+                                    try {
+                                        Intent infoIntent = new Intent(
+                                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                android.net.Uri.parse("package:" + packageName)
+                                        );
+                                        startActivity(infoIntent);
+                                    } catch (Exception e) {
+                                        showMessage("App information is unavailable.");
+                                    }
+                                })
+                                .setNegativeButton("Back", null)
+                                .create();
+                        actions.show();
+                        PAITheme.styleDialog(actions, false);
+                    })
+                    .setNegativeButton("Close", null)
+                    .create();
+            dialog.show();
+            PAITheme.styleDialog(dialog, false);
 
         } catch (Exception e) {
-
-            showMessage(
-                    "Application settings are unavailable on this device."
-            );
+            showMessage("P AI could not load the installed applications.");
         }
     }
 
