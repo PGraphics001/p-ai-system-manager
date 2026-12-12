@@ -1066,6 +1066,7 @@ public class MainActivity extends Activity {
                 "Tools",
                 "Account Settings",
                 "Preferences",
+                "Update Manager",
                 "Help and About",
                 "Log Out"
         };
@@ -1235,10 +1236,14 @@ public class MainActivity extends Activity {
                 break;
 
             case 8:
-                showHelpAndAbout();
+                UpdateManager.checkForUpdates(this);
                 break;
 
             case 9:
+                showHelpAndAbout();
+                break;
+
+            case 10:
                 showLogoutNotice();
                 break;
 
