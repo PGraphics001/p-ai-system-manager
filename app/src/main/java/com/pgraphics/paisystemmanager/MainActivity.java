@@ -895,28 +895,48 @@ public class MainActivity extends Activity {
         LinearLayout activityCard = new LinearLayout(this);
 
         activityCard.setOrientation(
-                LinearLayout.VERTICAL
+                LinearLayout.HORIZONTAL
         );
+
+        activityCard.setGravity(Gravity.CENTER_VERTICAL);
 
         activityCard.setPadding(
                 dp(15),
+                dp(16),
                 dp(15),
-                dp(15),
-                dp(15)
+                dp(16)
         );
 
         activityCard.setBackground(
-                roundedBackground(PANEL, 15, PANEL_LIGHT)
+                roundedBackground(PANEL, 15, CYAN)
         );
+
+        activityCard.addView(
+                createIconTile("◷", CYAN, 44),
+                new LinearLayout.LayoutParams(dp(44), dp(44))
+        );
+
+        LinearLayout activityDetails = new LinearLayout(this);
+
+        activityDetails.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout.LayoutParams detailsParams =
+                new LinearLayout.LayoutParams(
+                        0,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        1
+                );
+
+        detailsParams.leftMargin = dp(13);
 
         TextView activity = createText(
-                "●  Dashboard opened",
-                13,
+                "Dashboard opened",
+                14,
                 WHITE,
-                false
+                true
         );
 
-        activityCard.addView(activity);
+        activityDetails.addView(activity);
 
         TextView activityDescription = createText(
                 "P AI System Manager is ready for use.",
@@ -931,11 +951,30 @@ public class MainActivity extends Activity {
                         ViewGroup.LayoutParams.WRAP_CONTENT
                 );
 
-        activityParams.topMargin = dp(8);
+        activityParams.topMargin = dp(5);
 
-        activityCard.addView(
+        activityDetails.addView(
                 activityDescription,
                 activityParams
+        );
+
+        activityCard.addView(activityDetails, detailsParams);
+
+        TextView statusDot = createText(
+                "●",
+                13,
+                GREEN,
+                true
+        );
+
+        statusDot.setContentDescription("Dashboard ready");
+
+        activityCard.addView(
+                statusDot,
+                new LinearLayout.LayoutParams(
+                        dp(20),
+                        dp(30)
+                )
         );
 
         contentContainer.addView(activityCard);
