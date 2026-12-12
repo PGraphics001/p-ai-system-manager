@@ -1390,10 +1390,15 @@ public class MainActivity extends Activity {
 
     private void openVoiceAssistant() {
 
-        showFeatureNotice(
-                "Voice Assistant",
-                "Voice assistant controls will be integrated in a dedicated development stage. Background Vosk listening will not be started from the chat screen."
-        );
+        // Manual voice input is already available inside AI Chat.
+        // Do not start background listening or a foreground microphone service here.
+        openChat();
+
+        Toast.makeText(
+                this,
+                "In AI Chat, tap the microphone button to speak to P AI.",
+                Toast.LENGTH_LONG
+        ).show();
     }
 
     // =========================================================
@@ -1447,11 +1452,11 @@ public class MainActivity extends Activity {
     private void openPreferences() {
 
         final String[] options = {
-                "Appearance",
-                "Chat Preferences",
-                "Voice Preferences",
-                "Tools Preferences",
-                "Device Preferences",
+                "Chat Theme and Settings",
+                "Voice Input",
+                "System Tools",
+                "App Management",
+                "Device Settings",
                 "Account Settings"
         };
 
@@ -1459,12 +1464,39 @@ public class MainActivity extends Activity {
                 .setTitle("P AI Preferences")
                 .setItems(options, (clickedDialog, which) -> {
 
-                    String selected = options[which];
+                    switch (which) {
+                        case 0:
+                            openChat();
+                            Toast.makeText(
+                                    this,
+                                    "Open the chat menu to access Theme and Settings.",
+                                    Toast.LENGTH_LONG
+                            ).show();
+                            break;
 
-                    showFeatureNotice(
-                            selected,
-                            "This preference section will be implemented in its dedicated development stage."
-                    );
+                        case 1:
+                            openVoiceAssistant();
+                            break;
+
+                        case 2:
+                            openTools();
+                            break;
+
+                        case 3:
+                            openAppManager();
+                            break;
+
+                        case 4:
+                            openDeviceManager();
+                            break;
+
+                        case 5:
+                            openAccountSettings();
+                            break;
+
+                        default:
+                            break;
+                    }
 
                 })
                 .setNegativeButton("Close", null)
