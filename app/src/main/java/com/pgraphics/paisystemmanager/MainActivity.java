@@ -1458,19 +1458,201 @@ public class MainActivity extends Activity {
     // DEVICE MANAGER
     // =========================================================
 
+    private boolean deviceManagerOpen = false;
+
     private void openDeviceManager() {
 
-        try {
+        deviceManagerOpen = true;
 
-            startActivity(
-                    new Intent(Settings.ACTION_SETTINGS)
-            );
+        FrameLayout root = new FrameLayout(this);
+        root.setBackground(PAITheme.createTechBackground());
 
-        } catch (Exception e) {
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        root.addView(page, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
 
-            showMessage(
-                    "Device settings could not be opened."
-            );
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(16), dp(14), dp(16), dp(14));
+        header.setBackground(PAITheme.createTechBarBackground());
+
+        TextView back = createText("‹", 32, CYAN, true);
+        back.setGravity(Gravity.CENTER);
+        back.setContentDescription("Back to dashboard");
+        header.addView(back, new LinearLayout.LayoutParams(dp(42), dp(44)));
+        back.setOnClickListener(v -> returnToDashboard());
+
+        LinearLayout heading = new LinearLayout(this);
+        heading.setOrientation(LinearLayout.VERTICAL);
+        TextView title = createText("DEVICE MANAGER", 17, WHITE, true);
+        TextView subtitle = createText("P AI system overview", 11, MUTED, false);
+        heading.addView(title);
+        heading.addView(subtitle);
+        LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1
+        );
+        headingParams.leftMargin = dp(8);
+        header.addView(heading, headingParams);
+        page.addView(header);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(16), dp(16), dp(16), dp(24));
+        scroll.addView(content);
+        page.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1
+        ));
+
+        TextView intro = createText(
+                "Monitor your phone's hardware and software information from one place.",
+                13, WHITE, false
+        );
+        intro.setPadding(dp(4), dp(2), dp(4), dp(14));
+        content.addView(intro);
+
+        addDeviceManagerCard(content, "▣", "DEVICE IDENTITY",
+                "Manufacturer: " + Build.MANUFACTURER
+                        + "\nModel: " + Build.MODEL
+                        + "\nDevice: " + Build.DEVICE
+                        + "\nBuild: " + Build.DISPLAY);
+
+        addDeviceManagerCard(content, "◈", "ANDROID SYSTEM",
+                "Android version: " + Build.VERSION.RELEASE
+                        + "\nAPI level: " + Build.VERSION.SDK_INT
+                        + "\nSecurity patch: " + Build.VERSION.SECURITY_PATCH);
+
+        ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+        manager.getMemoryInfo(memory);
+        long memoryUsed = memory.totalMem - memory.availMem;
+        addDeviceManagerCard(content, "▤", "MEMORY",
+                "Total RAM: " + formatStorage(memory.totalMem)
+                        + "\nUsed RAM: " + formatStorage(memoryUsed)
+                        + "\nAvailable RAM: " + formatStorage(memory.availMem));
+
+        StatFs storage = new StatFs(Environment.getDataDirectory().getPath());
+        long storageTotal = storage.getTotalBytes();
+        long storageFree = storage.getAvailableBytes();
+        addDeviceManagerCard(content, "▦", "INTERNAL STORAGE",
+                "Total: " + formatStorage(storageTotal)
+                        + "\nUsed: " + formatStorage(storageTotal - storageFree)
+                        + "\nAvailable: " + formatStorage(storageFree));
+
+        Intent batteryIntent = registerReceiver(null,
+                new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        String batteryDetails = "Battery information is currently unavailable.";
+        if (batteryIntent != null) {
+            int level = batteryIntent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            int scale = batteryIntent.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+            int status = batteryIntent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+            int percent = (level >= 0 && scale > 0) ? (level * 100 / scale) : -1;
+            String charging = status == BatteryManager.BATTERY_STATUS_CHARGING
+                    || status == BatteryManager.BATTERY_STATUS_FULL
+                    ? "Charging or full" : "Not charging";
+            batteryDetails = "Battery level: "
+                    + (percent >= 0 ? percent + "%" : "Unavailable")
+                    + "\nPower status: " + charging;
+        }
+        addDeviceManagerCard(content, "ϟ", "BATTERY", batteryDetails);
+
+        android.util.DisplayMetrics metrics = new android.util.DisplayMetrics();
+        getWindowManager().getDefaultDisplay().getRealMetrics(metrics);
+        addDeviceManagerCard(content, "▧", "DISPLAY",
+                "Resolution: " + metrics.widthPixels + " × " + metrics.heightPixels
+                        + "\nDensity: " + metrics.densityDpi + " dpi");
+
+        TextView controlsTitle = createText("SYSTEM CONTROLS", 13, CYAN, true);
+        LinearLayout.LayoutParams controlsParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        controlsParams.topMargin = dp(8);
+        controlsParams.bottomMargin = dp(10);
+        content.addView(controlsTitle, controlsParams);
+
+        addDeviceManagerAction(content, "Battery settings", Settings.ACTION_BATTERY_SAVER_SETTINGS);
+        addDeviceManagerAction(content, "Display settings", Settings.ACTION_DISPLAY_SETTINGS);
+        addDeviceManagerAction(content, "Sound settings", Settings.ACTION_SOUND_SETTINGS);
+        addDeviceManagerAction(content, "Network and internet settings", Settings.ACTION_WIRELESS_SETTINGS);
+        addDeviceManagerAction(content, "Storage settings", Settings.ACTION_INTERNAL_STORAGE_SETTINGS);
+
+        setContentView(root);
+    }
+
+    private void addDeviceManagerCard(LinearLayout parent, String icon,
+                                      String heading, String details) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(15), dp(14), dp(15), dp(14));
+        card.setBackground(roundedBackground(PANEL, 14, CYAN));
+
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(createIconTile(icon, CYAN, 36),
+                new LinearLayout.LayoutParams(dp(36), dp(36)));
+        TextView title = createText(heading, 13, CYAN, true);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1
+        );
+        titleParams.leftMargin = dp(12);
+        top.addView(title, titleParams);
+        card.addView(top);
+
+        TextView body = createText(details, 12, WHITE, false);
+        body.setLineSpacing(dp(3), 1.0f);
+        LinearLayout.LayoutParams bodyParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        bodyParams.topMargin = dp(12);
+        card.addView(body, bodyParams);
+
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        cardParams.bottomMargin = dp(12);
+        parent.addView(card, cardParams);
+    }
+
+    private void addDeviceManagerAction(LinearLayout parent, String label, String action) {
+        TextView button = createText("⚙   " + label + "     ›", 13, WHITE, true);
+        button.setGravity(Gravity.CENTER_VERTICAL);
+        button.setPadding(dp(15), 0, dp(12), 0);
+        button.setBackground(roundedBackground(PANEL_LIGHT, 12, CYAN));
+        button.setClickable(true);
+        button.setFocusable(true);
+        button.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(action));
+            } catch (Exception e) {
+                showMessage("This system settings page is not available on this device.");
+            }
+        });
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(50)
+        );
+        params.bottomMargin = dp(9);
+        parent.addView(button, params);
+    }
+
+    private void returnToDashboard() {
+        deviceManagerOpen = false;
+        buildDashboard();
+        updateDeviceInformation();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (deviceManagerOpen) {
+            returnToDashboard();
+        } else {
+            super.onBackPressed();
         }
     }
 
