@@ -1925,6 +1925,10 @@ public class MainActivity extends Activity {
         button.setClickable(true);
         button.setFocusable(true);
         button.setOnClickListener(v -> {
+            if ("PAI_INTERNAL_DEVICE_MANAGER".equals(action)) {
+                openDeviceManager();
+                return;
+            }
             try {
                 startActivity(new Intent(action));
             } catch (Exception e) {
@@ -1976,42 +1980,156 @@ public class MainActivity extends Activity {
 
     private void openTools() {
 
-        final String[] tools = {
-                "Storage Information",
-                "Battery Information",
-                "Android Information",
-                "System Settings"
-        };
+        deviceManagerOpen = true;
+        FrameLayout root = new FrameLayout(this);
+        root.setBackground(PAITheme.createTechBackground());
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        root.addView(page, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("P AI Tools")
-                .setItems(tools, (clickedDialog, which) -> {
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(16), dp(14), dp(16), dp(14));
+        header.setBackground(PAITheme.createTechBarBackground());
+        TextView back = createText("‹", 32, CYAN, true);
+        back.setGravity(Gravity.CENTER);
+        back.setContentDescription("Back to dashboard");
+        header.addView(back, new LinearLayout.LayoutParams(dp(42), dp(44)));
+        back.setOnClickListener(v -> returnToDashboard());
 
-                    switch (which) {
+        LinearLayout heading = new LinearLayout(this);
+        heading.setOrientation(LinearLayout.VERTICAL);
+        heading.addView(createText("SYSTEM TOOLS", 17, WHITE, true));
+        heading.addView(createText("Live device monitoring and maintenance", 11, MUTED, false));
+        LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        headingParams.leftMargin = dp(8);
+        header.addView(heading, headingParams);
 
-                        case 0:
-                            showStorageInformation();
-                            break;
+        TextView refresh = createText("↻", 25, CYAN, true);
+        refresh.setGravity(Gravity.CENTER);
+        refresh.setContentDescription("Refresh system readings");
+        refresh.setBackground(roundedBackground(PANEL_LIGHT, 12, CYAN));
+        refresh.setClickable(true);
+        refresh.setFocusable(true);
+        refresh.setOnClickListener(v -> openTools());
+        header.addView(refresh, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        page.addView(header);
 
-                        case 1:
-                            showBatteryInformation();
-                            break;
+        ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(16), dp(16), dp(16), dp(24));
+        scroll.addView(content);
+        page.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
-                        case 2:
-                            showAndroidInformation();
-                            break;
+        TextView intro = createText(
+                "P AI checks key device resources and guides you to safe Android maintenance controls.",
+                13, WHITE, false);
+        intro.setPadding(dp(4), dp(2), dp(4), dp(14));
+        content.addView(intro);
 
-                        case 3:
-                            openDeviceManager();
-                            break;
-                    }
+        String storageDetails;
+        int storagePercent = 0;
+        try {
+            StatFs stat = new StatFs(Environment.getDataDirectory().getPath());
+            long total = stat.getTotalBytes();
+            long free = stat.getAvailableBytes();
+            long used = Math.max(0L, total - free);
+            storagePercent = total > 0 ? (int) (used * 100L / total) : 0;
+            storageDetails = "Total: " + formatStorage(total)
+                    + "\nUsed: " + formatStorage(used)
+                    + "\nAvailable: " + formatStorage(free)
+                    + "\nUsage: " + storagePercent + "%"
+                    + (storagePercent >= 90 ? "\nStatus: Low storage — review large files" : "\nStatus: Space available");
+        } catch (Exception e) {
+            storageDetails = "Storage readings are unavailable on this device.";
+        }
+        addDeviceManagerCard(content, "▦", "STORAGE ANALYSIS", storageDetails);
 
-                })
-                .setNegativeButton("Close", null)
-                .create();
-        dialog.show();
-        PAITheme.styleDialog(dialog, false);
+        String memoryDetails;
+        int ramPercent = 0;
+        try {
+            ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+            manager.getMemoryInfo(memory);
+            long used = Math.max(0L, memory.totalMem - memory.availMem);
+            ramPercent = memory.totalMem > 0 ? (int) (used * 100L / memory.totalMem) : 0;
+            memoryDetails = "Total RAM: " + formatStorage(memory.totalMem)
+                    + "\nIn use: " + formatStorage(used)
+                    + "\nAvailable: " + formatStorage(memory.availMem)
+                    + "\nUsage: " + ramPercent + "%"
+                    + (ramPercent >= 90 ? "\nStatus: High memory pressure" : "\nStatus: Within normal range");
+        } catch (Exception e) {
+            memoryDetails = "Memory readings are unavailable on this device.";
+        }
+        addDeviceManagerCard(content, "▤", "MEMORY MONITOR", memoryDetails);
 
+        String batteryDetails = "Battery readings are unavailable.";
+        boolean batteryAvailable = false;
+        try {
+            Intent battery = registerReceiver(null,
+                    new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (battery != null) {
+                batteryAvailable = true;
+                int level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+                int scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+                int status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+                int health = battery.getIntExtra(BatteryManager.EXTRA_HEALTH, -1);
+                int temperature = battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1);
+                int percent = level >= 0 && scale > 0 ? level * 100 / scale : -1;
+                String power = status == BatteryManager.BATTERY_STATUS_CHARGING
+                        ? "Charging" : status == BatteryManager.BATTERY_STATUS_FULL
+                        ? "Fully charged" : "Not charging";
+                String healthText = health == BatteryManager.BATTERY_HEALTH_GOOD
+                        ? "Good" : health == BatteryManager.BATTERY_HEALTH_OVERHEAT
+                        ? "Overheating reported" : health == BatteryManager.BATTERY_HEALTH_DEAD
+                        ? "Battery fault reported" : "Not reported";
+                batteryDetails = "Charge level: " + (percent >= 0 ? percent + "%" : "Unavailable")
+                        + "\nPower: " + power
+                        + "\nReported health: " + healthText
+                        + "\nTemperature: " + (temperature >= 0
+                        ? String.format(java.util.Locale.US, "%.1f °C", temperature / 10.0)
+                        : "Not reported");
+            }
+        } catch (Exception ignored) {
+            batteryDetails = "Unable to read battery information.";
+        }
+        addDeviceManagerCard(content, "ϟ", "BATTERY MONITOR", batteryDetails);
+
+        String healthSummary = "Storage: " + (storagePercent >= 90 ? "Needs attention" : "Normal")
+                + "\nMemory: " + (ramPercent >= 90 ? "High usage" : "Normal")
+                + "\nBattery sensor: " + (batteryAvailable ? "Responding" : "Unavailable")
+                + "\nChecks are informational; Android controls protected system operations.";
+        addDeviceManagerCard(content, "✓", "MAINTENANCE CHECK", healthSummary);
+
+        TextView controlsTitle = createText("SAFE MAINTENANCE", 13, CYAN, true);
+        LinearLayout.LayoutParams controlsParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        controlsParams.topMargin = dp(8);
+        controlsParams.bottomMargin = dp(10);
+        content.addView(controlsTitle, controlsParams);
+
+        addDeviceManagerAction(content, "Review storage and free space", Settings.ACTION_INTERNAL_STORAGE_SETTINGS);
+        addDeviceManagerAction(content, "Review battery settings", Settings.ACTION_BATTERY_SAVER_SETTINGS);
+        addDeviceManagerAction(content, "Open full Device Manager", "PAI_INTERNAL_DEVICE_MANAGER");
+
+        TextView cacheNote = createText(
+                "Cache cleanup: use App Manager → Clear P AI Cache. This removes P AI temporary cache only; it does not delete your account or saved conversations. Android does not allow P AI to silently clear another app's cache or delete personal files.",
+                12, MUTED, false);
+        cacheNote.setLineSpacing(dp(3), 1.0f);
+        cacheNote.setPadding(dp(12), dp(12), dp(12), dp(12));
+        cacheNote.setBackground(roundedBackground(PANEL, 12, BLUE));
+        LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        noteParams.topMargin = dp(4);
+        content.addView(cacheNote, noteParams);
+
+        setContentView(root);
     }
 
     // =========================================================
