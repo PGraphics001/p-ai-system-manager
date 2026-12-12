@@ -139,7 +139,7 @@ public final class UpdateManager {
                                     + latestName
                                     + "\n\nDownload and install the update?")
                             .setNegativeButton("Later", null)
-                             .setPositiveButton("Download", (dialog, which) ->
+                             .setPositiveButton("Download", (actionDialog, which) ->
                                     downloadAndInstall(activity, downloadUrl))
                             .create();
                     dialog.show();
