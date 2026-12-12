@@ -95,16 +95,16 @@ public class ChatActivity extends Activity {
     private static final int MAX_CONTEXT_TOTAL_LENGTH = 16000;
 
     private int BACKGROUND_COLOR =
-            Color.rgb(8, 14, 27);
+            Color.rgb(5, 42, 125);
 
     private int ACCENT_COLOR =
-            Color.rgb(45, 174, 255);
+            Color.rgb(75, 225, 255);
 
     private int PANEL_COLOR =
-            Color.rgb(18, 29, 48);
+            Color.rgb(9, 54, 125);
 
     private int USER_BUBBLE_COLOR =
-            Color.rgb(22, 62, 96);
+            Color.rgb(11, 76, 171);
 
     // ---------------------------------------------------------------------
     // User interface
@@ -185,7 +185,7 @@ public class ChatActivity extends Activity {
         button.setPadding(dp(14), dp(5), dp(14), dp(5));
         button.setMinHeight(dp(46));
         button.setBackground(createRoundedBackground(PANEL_COLOR, dp(12),
-                lightTheme ? Color.rgb(220, 228, 238) : Color.rgb(42, 65, 94), dp(1)));
+                lightTheme ? Color.rgb(220, 228, 238) : Color.rgb(70, 157, 220), dp(1)));
         return button;
     }
 
@@ -473,7 +473,7 @@ public class ChatActivity extends Activity {
         rootLayout = new LinearLayout(this);
         rootLayout.setOrientation(LinearLayout.VERTICAL);
         rootLayout.setPadding(dp(12), dp(8), dp(12), dp(8));
-        rootLayout.setBackgroundColor(BACKGROUND_COLOR);
+        rootLayout.setBackground(lightTheme ? new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.rgb(235, 245, 255), Color.rgb(216, 233, 252)}) : PAITheme.createTechBackground());
 
         // Compact ChatGPT-style header: history on the left, brand in the
         // centre, and the new-chat compose icon on the right.
@@ -531,7 +531,7 @@ public class ChatActivity extends Activity {
         composer.setGravity(Gravity.CENTER_VERTICAL);
         composer.setPadding(dp(7), dp(4), dp(6), dp(4));
         composer.setBackground(createRoundedBackground(PANEL_COLOR, dp(28),
-                Color.rgb(54, 76, 105), dp(1)));
+                Color.rgb(78, 175, 235), dp(1)));
 
         messageInput = new EditText(this);
         messageInput.setHint("Message P AI");
