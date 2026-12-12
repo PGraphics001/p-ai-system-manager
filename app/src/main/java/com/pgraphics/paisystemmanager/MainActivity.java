@@ -1461,7 +1461,7 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle("About P AI System Manager")
                 .setMessage(
-                        "P AI System Manager\n\nYour intelligent personal assistant and device manager.\n\nVersion 1.1\n\nDeveloped by P Graphics."
+                        "P AI System Manager\n\nYour intelligent personal assistant and device manager.\n\nVersion 1.2.0\n\nDeveloped by P Graphics."
                 )
                 .setPositiveButton("Close", null)
                 .show();
