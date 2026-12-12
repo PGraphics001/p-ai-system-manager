@@ -295,7 +295,7 @@ public class ChatActivity extends Activity {
         panel.addView(theme);
         panel.addView(logout);
 
-        AlertDialog drawer = PAITheme.showDialog(new AlertDialog.Builder(this).create();
+        AlertDialog drawer = new AlertDialog.Builder(this).create();
         drawer.setView(panel);
         drawer.setOnShowListener(d -> {
             PAITheme.styleDialog(drawer, lightTheme);
@@ -314,11 +314,10 @@ public class ChatActivity extends Activity {
         theme.setOnClickListener(v -> { drawer.dismiss(); showThemeDialog(); });
         logout.setOnClickListener(v -> {
             drawer.dismiss();
-            new AlertDialog.Builder(this)
+            PAITheme.showDialog(new AlertDialog.Builder(this)
                     .setTitle("LOG OUT")
                     .setMessage("Sign-out will be connected to the existing authentication session manager after its exact sign-out method is verified. Your saved chats will remain on this device.")
-                    .setPositiveButton("OK", null)
-                    , lightTheme);
+                    .setPositiveButton("OK", null), lightTheme);
         });
         drawer.show();
     }
@@ -337,7 +336,7 @@ public class ChatActivity extends Activity {
         scroll.addView(results);
         content.addView(scroll, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(300)));
-        AlertDialog dialog = PAITheme.showDialog(new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("SEARCH CHATS")
                 .setView(content)
                 .setNegativeButton("CLOSE", null)
@@ -381,14 +380,14 @@ public class ChatActivity extends Activity {
             @Override public void afterTextChanged(Editable s) { }
         });
         refresh.run();
-        dialog, lightTheme);
+        dialog.show();
         PAITheme.styleDialog(dialog, lightTheme);
     }
 
     private void showThemeDialog() {
         String[] choices = {"Dark", "Light", "System Default"};
         int selected = "light".equals(themeMode) ? 1 : ("system".equals(themeMode) ? 2 : 0);
-        PAITheme.showDialog(new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("CHOOSE THEME")
                 .setSingleChoiceItems(choices, selected, (dialog, which) -> {
                     themeMode = which == 1 ? "light" : (which == 2 ? "system" : "dark");
@@ -397,16 +396,19 @@ public class ChatActivity extends Activity {
                     recreate();
                 })
                 .setNegativeButton("CANCEL", null)
-                , lightTheme);
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, lightTheme);
+
     }
 
     private void showSettingsDialog() {
         String[] options = {"Theme", "About P AI", "Device Settings"};
-        PAITheme.showDialog(new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("P AI SETTINGS")
                 .setItems(options, (dialog, which) -> {
                     if (which == 0) showThemeDialog();
-                    else if (which == 1) new AlertDialog.Builder(this)
+                    else if (which == 1) PAITheme.showDialog(new AlertDialog.Builder(this)
                             .setTitle("ABOUT P AI SYSTEM MANAGER")
                             .setMessage("P AI System Manager brings AI assistance and device-management tools together in one application.")
                             .setPositiveButton("CLOSE", null), lightTheme);
@@ -416,7 +418,10 @@ public class ChatActivity extends Activity {
                     }
                 })
                 .setNegativeButton("CLOSE", null)
-                .show();
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, lightTheme);
+
     }
 
     // ---------------------------------------------------------------------
@@ -992,11 +997,14 @@ public class ChatActivity extends Activity {
             titles[display] = (ids[display].equals(activeConversationId) ? "✓  " : "") + title;
         }
 
-        PAITheme.showDialog(new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("CHAT HISTORY")
                 .setItems(titles, (dialog, which) -> showConversationOptions(ids[which]))
                 .setNegativeButton("CLOSE", null)
-                , lightTheme);
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, lightTheme);
+
     }
 
     private void showConversationOptions(String conversationId) {
@@ -1004,7 +1012,7 @@ public class ChatActivity extends Activity {
         if (selected == null) return;
         String title = selected.optString("title", "New chat");
         String[] actions = {"OPEN CHAT", "RENAME CHAT", "DELETE CHAT"};
-        PAITheme.showDialog(new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setItems(actions, (dialog, which) -> {
                     if (which == 0) openConversation(conversationId);
@@ -1012,7 +1020,10 @@ public class ChatActivity extends Activity {
                     else confirmDeleteConversation(conversationId);
                 })
                 .setNegativeButton("CANCEL", null)
-                , lightTheme);
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, lightTheme);
+
     }
 
     private void openConversation(String conversationId) {
@@ -1044,7 +1055,7 @@ public class ChatActivity extends Activity {
         LinearLayout holder = new LinearLayout(this);
         holder.setPadding(padding, dp(4), padding, 0);
         holder.addView(titleInput);
-        PAITheme.showDialog(new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("RENAME CHAT")
                 .setView(holder)
                 .setNegativeButton("CANCEL", null)
@@ -1065,19 +1076,25 @@ public class ChatActivity extends Activity {
                         showMessage("Unable to rename this chat.");
                     }
                 })
-                , lightTheme);
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, lightTheme);
+
     }
 
     private void confirmDeleteConversation(String conversationId) {
         JSONObject selected = findConversation(conversationId);
         if (selected == null) return;
         String title = selected.optString("title", "this chat");
-        PAITheme.showDialog(new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("DELETE CHAT?")
                 .setMessage("Permanently delete \"" + title + "\"? This cannot be undone.")
                 .setNegativeButton("CANCEL", null)
                 .setPositiveButton("DELETE", (dialog, which) -> deleteConversation(conversationId))
-                , lightTheme);
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, lightTheme);
+
     }
 
     private void deleteConversation(String conversationId) {
