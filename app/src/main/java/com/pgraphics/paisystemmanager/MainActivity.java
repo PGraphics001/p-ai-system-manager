@@ -1087,7 +1087,7 @@ public class MainActivity extends Activity {
                 dp(15)
         );
 
-        drawer.setBackgroundColor(BACKGROUND);
+        drawer.setBackground(PAITheme.createTechBackground());
 
         ImageView logo = new ImageView(this);
 
