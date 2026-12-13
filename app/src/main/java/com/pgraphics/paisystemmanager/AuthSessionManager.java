@@ -594,6 +594,85 @@ public class AuthSessionManager {
     }
 
     // =========================================================
+    // ACCESS TOKEN FOR AUTHENTICATED API REQUESTS
+    // =========================================================
+
+    /**
+     * Returns a valid Supabase access token for a background API request.
+     * Call this from a worker thread, never from the Android UI thread.
+     * The encrypted refresh token remains inside this class.
+     */
+    public String getValidAccessTokenForRequest() throws Exception {
+        JSONObject session = readSession();
+
+        if (session == null) {
+            throw new AuthException("Please sign in again to use P AI.");
+        }
+
+        String accessToken = session.optString("access_token", "");
+        long expiresAt = session.optLong("expires_at", 0L);
+
+        if (expiresAt <= 0L) {
+            expiresAt = readJwtExpiration(accessToken);
+        }
+
+        long nowSeconds = System.currentTimeMillis() / 1000L;
+
+        if (!accessToken.isEmpty() && expiresAt > nowSeconds + 60L) {
+            return accessToken;
+        }
+
+        String refreshToken = session.optString("refresh_token", "");
+        if (refreshToken.isEmpty()) {
+            throw new AuthException("Your secure session has expired. Please sign in again.");
+        }
+
+        JSONObject body = new JSONObject();
+        body.put("refresh_token", refreshToken);
+
+        JSONObject refreshedSession = request(
+                "/auth/v1/token?grant_type=refresh_token",
+                "POST",
+                body,
+                null
+        );
+
+        String refreshedAccessToken =
+                refreshedSession.optString("access_token", "");
+
+        if (refreshedAccessToken.isEmpty()) {
+            throw new AuthException("Your secure session could not be refreshed. Please sign in again.");
+        }
+
+        saveSession(refreshedSession);
+        return refreshedAccessToken;
+    }
+
+    private long readJwtExpiration(String accessToken) {
+        if (accessToken == null || accessToken.isEmpty()) {
+            return 0L;
+        }
+
+        try {
+            String[] parts = accessToken.split("\\.");
+            if (parts.length < 2) return 0L;
+
+            byte[] payload = Base64.decode(
+                    parts[1],
+                    Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING
+            );
+
+            JSONObject claims = new JSONObject(
+                    new String(payload, StandardCharsets.UTF_8)
+            );
+
+            return claims.optLong("exp", 0L);
+        } catch (Exception ignored) {
+            return 0L;
+        }
+    }
+
+    // =========================================================
     // READ SAVED ACCOUNT DETAILS
     // =========================================================
 
