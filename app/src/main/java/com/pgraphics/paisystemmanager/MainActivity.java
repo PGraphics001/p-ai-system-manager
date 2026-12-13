@@ -2298,64 +2298,123 @@ public class MainActivity extends Activity {
         }
 
         int issueCount = 0;
+        int assessedChecks = 0;
+        int passedChecks = 0;
+        int criticalIssues = 0;
         java.util.ArrayList<String> diagnosticLines = new java.util.ArrayList<>();
-        if (storagePercent >= 90) {
-            issueCount++;
-            diagnosticLines.add("HIGH PRIORITY — Storage is nearly full. Review large downloads and files you no longer need.");
-        } else if (storagePercent >= 80) {
-            issueCount++;
-            diagnosticLines.add("ATTENTION — Storage space is getting low. Review storage before installing large apps.");
-        } else if (storagePercent >= 0) {
-            diagnosticLines.add("GOOD — Internal storage has usable free space.");
+
+        // Score only checks with readings; unavailable readings are excluded.
+        if (storagePercent >= 0) {
+            assessedChecks++;
+            if (storagePercent >= 80) {
+                issueCount++;
+                diagnosticLines.add(storagePercent >= 90
+                        ? "ATTENTION — Storage is nearly full. Review large downloads and files you no longer need."
+                        : "ATTENTION — Storage space is getting low. Review storage before installing large apps.");
+            } else {
+                passedChecks++;
+                diagnosticLines.add("GOOD — Internal storage has usable free space.");
+            }
         } else {
-            diagnosticLines.add("INFO — Storage could not be checked.");
+            diagnosticLines.add("NOT ASSESSED — Storage could not be checked.");
         }
 
-        if (lowMemory || ramPercent >= 90) {
-            issueCount++;
-            diagnosticLines.add("ATTENTION — Android reports memory pressure or RAM use is high. Save your work and close apps you are not using if the phone feels slow.");
-        } else if (ramPercent >= 0) {
-            diagnosticLines.add("GOOD — Current RAM reading is within the monitored range and Android has not flagged low memory.");
+        if (ramPercent >= 0 || lowMemory) {
+            assessedChecks++;
+            if (lowMemory || ramPercent >= 90) {
+                issueCount++;
+                diagnosticLines.add("ATTENTION — Android reports memory pressure or RAM use is high. Save your work and close apps you are not using if the phone feels slow.");
+            } else {
+                passedChecks++;
+                diagnosticLines.add("GOOD — Android has not flagged low memory and the current RAM reading is below the attention threshold.");
+            }
         } else {
-            diagnosticLines.add("INFO — RAM could not be checked.");
+            diagnosticLines.add("NOT ASSESSED — RAM could not be checked.");
         }
 
-        if (batteryPercent >= 0 && batteryPercent <= 15 && !batteryCharging) {
-            issueCount++;
-            diagnosticLines.add("ATTENTION — Battery charge is low. Connect a charger soon if you need to keep using the phone.");
-        }
-        if (batteryTemperature >= 450) {
-            issueCount++;
-            diagnosticLines.add("WARNING — Battery temperature is elevated. Stop demanding tasks and let the phone cool naturally.");
-        } else if (batteryHealth == BatteryManager.BATTERY_HEALTH_OVERHEAT
-                || batteryHealth == BatteryManager.BATTERY_HEALTH_DEAD) {
-            issueCount++;
-            diagnosticLines.add("WARNING — Android reported a battery health condition. Check the phone's battery settings.");
-        } else if (batteryAvailable) {
-            diagnosticLines.add("GOOD — Battery sensor is responding; no listed warning condition was reported.");
+        boolean batteryCritical = batteryAvailable
+                && (batteryHealth == BatteryManager.BATTERY_HEALTH_DEAD || batteryTemperature >= 500);
+        boolean batteryAttention = batteryAvailable
+                && ((batteryPercent >= 0 && batteryPercent <= 15 && !batteryCharging)
+                || batteryTemperature >= 450
+                || batteryHealth == BatteryManager.BATTERY_HEALTH_OVERHEAT
+                || batteryHealth == BatteryManager.BATTERY_HEALTH_DEAD);
+        if (batteryAvailable) {
+            assessedChecks++;
+            if (batteryCritical) {
+                issueCount++;
+                criticalIssues++;
+                diagnosticLines.add("CRITICAL — Android reports a serious battery condition or very high battery temperature. Stop demanding activity and let the phone cool naturally.");
+            } else if (batteryAttention) {
+                issueCount++;
+                diagnosticLines.add(batteryPercent >= 0 && batteryPercent <= 15 && !batteryCharging
+                        ? "ATTENTION — Battery charge is low. Connect a charger soon if you need to keep using the phone."
+                        : "ATTENTION — Android reports an elevated battery temperature or battery condition. Reduce demanding activity and check the phone.");
+            } else {
+                passedChecks++;
+                diagnosticLines.add("GOOD — No monitored battery warning condition is currently reported. This is not a battery-capacity test.");
+            }
         } else {
-            diagnosticLines.add("INFO — Battery sensor reading is unavailable.");
+            diagnosticLines.add("NOT ASSESSED — Battery sensor reading is unavailable.");
         }
 
-        if (thermalStatus >= android.os.PowerManager.THERMAL_STATUS_SEVERE) {
-            issueCount++;
-            diagnosticLines.add("WARNING — Android reports severe device thermal conditions. Pause demanding activity and allow the phone to cool naturally.");
-        } else if (thermalStatus >= android.os.PowerManager.THERMAL_STATUS_MODERATE) {
-            issueCount++;
-            diagnosticLines.add("ATTENTION — Android reports elevated device temperature. Reduce demanding activity and monitor the phone.");
-        } else if (thermalStatus >= 0) {
-            diagnosticLines.add("GOOD — Android thermal status is normal or light.");
+        if (thermalStatus >= 0) {
+            assessedChecks++;
+            if (thermalStatus >= android.os.PowerManager.THERMAL_STATUS_SEVERE) {
+                issueCount++;
+                criticalIssues++;
+                diagnosticLines.add("CRITICAL — Android reports severe device thermal conditions. Pause demanding activity and allow the phone to cool naturally.");
+            } else if (thermalStatus >= android.os.PowerManager.THERMAL_STATUS_MODERATE) {
+                issueCount++;
+                diagnosticLines.add("ATTENTION — Android reports elevated device temperature. Reduce demanding activity and monitor the phone.");
+            } else {
+                passedChecks++;
+                diagnosticLines.add("GOOD — Android thermal status is normal or light.");
+            }
         } else {
-            diagnosticLines.add("INFO — Device thermal status is not available through this Android version or device.");
+            diagnosticLines.add("NOT ASSESSED — Device thermal status is not available through this Android version or device.");
         }
 
         diagnosticLines.add(powerSaveMode
                 ? "POWER — Battery Saver is enabled; background activity or performance may be limited."
                 : "POWER — Battery Saver is currently off.");
-
         diagnosticLines.add(networkConnected
                 ? "CONNECTED — Android reports an active network. This does not guarantee every website or service is reachable."
                 : "NETWORK — No active connection detected. Connect when online services are required.");
+
+        int maintenanceScore = assessedChecks > 0 ? passedChecks * 100 / assessedChecks : -1;
+        String priorityLabel = criticalIssues > 0 ? "CRITICAL"
+                : issueCount > 0 ? "ATTENTION"
+                : assessedChecks > 0 ? "GOOD" : "NOT ASSESSED";
+        int scoreAccent = criticalIssues > 0 ? Color.rgb(255, 105, 105)
+                : issueCount > 0 ? Color.rgb(255, 190, 95) : CYAN;
+
+        LinearLayout scorePanel = new LinearLayout(this);
+        scorePanel.setOrientation(LinearLayout.VERTICAL);
+        scorePanel.setPadding(dp(16), dp(15), dp(16), dp(15));
+        scorePanel.setBackground(roundedBackground(PANEL_LIGHT, 16, scoreAccent));
+        scorePanel.addView(createText("MAINTENANCE INTELLIGENCE SCORE", 13, CYAN, true));
+        TextView scoreValue = createText(maintenanceScore >= 0 ? maintenanceScore + "/100" : "—", 30, WHITE, true);
+        scoreValue.setPadding(0, dp(5), 0, dp(2));
+        scorePanel.addView(scoreValue);
+        scorePanel.addView(createText("PRIORITY: " + priorityLabel, 12, scoreAccent, true));
+        TextView scoreExplanation = createText(
+                assessedChecks > 0
+                        ? passedChecks + " of " + assessedChecks + " assessed checks clear. "
+                                + (4 - assessedChecks) + " check(s) not assessed. Score = clear checks divided by assessed checks."
+                        : "No supported readings were available, so P AI cannot calculate a score.",
+                11, MUTED, false);
+        scoreExplanation.setLineSpacing(dp(2), 1.0f);
+        LinearLayout.LayoutParams scoreExplanationParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        scoreExplanationParams.topMargin = dp(7);
+        scorePanel.addView(scoreExplanation, scoreExplanationParams);
+        TextView scoreDisclaimer = createText(
+                "Indicator based only on the readings shown below; not an official Android diagnosis or hardware certification.",
+                10, MUTED, false);
+        scoreDisclaimer.setPadding(0, dp(7), 0, 0);
+        scorePanel.addView(scoreDisclaimer);
+        content.addView(scorePanel);
 
         LinearLayout healthPanel = new LinearLayout(this);
         healthPanel.setOrientation(LinearLayout.VERTICAL);
@@ -2364,14 +2423,21 @@ public class MainActivity extends Activity {
                 issueCount > 0 ? Color.rgb(255, 190, 95) : CYAN));
 
         TextView healthTitle = createText(
-                issueCount == 0 ? "SYSTEM CHECK COMPLETE" : "SYSTEM NEEDS ATTENTION",
+                criticalIssues > 0 ? "CRITICAL CONDITION DETECTED"
+                        : issueCount > 0 ? "SYSTEM NEEDS ATTENTION"
+                        : assessedChecks > 0 ? "SYSTEM CHECK COMPLETE"
+                        : "SYSTEM CHECK NOT AVAILABLE",
                 15, WHITE, true);
         healthPanel.addView(healthTitle);
 
         TextView healthSubtitle = createText(
-                issueCount == 0
-                        ? "No high-priority issue was detected by the available checks."
-                        : issueCount + " monitored condition(s) may need your attention.",
+                criticalIssues > 0
+                        ? criticalIssues + " critical condition(s) detected. Follow the urgent guidance below."
+                        : issueCount > 0
+                        ? issueCount + " monitored condition(s) may need your attention."
+                        : assessedChecks > 0
+                        ? "No monitored warning condition was detected in the available checks."
+                        : "The available device readings could not be assessed.",
                 12, MUTED, false);
         LinearLayout.LayoutParams healthSubtitleParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
