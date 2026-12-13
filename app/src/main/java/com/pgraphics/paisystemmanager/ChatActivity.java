@@ -85,6 +85,8 @@ public class ChatActivity extends Activity {
     private static final int NICKNAME_CONTACT_PERMISSION_REQUEST = 1005;
     private static final String CONTACT_NICKNAMES_PREFS = "pai_contact_nicknames";
     private static final String CONTACT_NICKNAMES_KEY = "aliases";
+    private static final String CONTACT_PREFERENCES_PREFS = "pai_contact_preferences";
+    private static final String CONTACT_PREFERENCES_KEY = "preferred_contacts";
 
     private static final int CONNECT_TIMEOUT_MS = 20000;
     private static final int READ_TIMEOUT_MS = 45000;
@@ -173,11 +175,13 @@ public class ChatActivity extends Activity {
             this.phoneNumber = phoneNumber == null ? "" : phoneNumber;
         }
 
-        String getChooserLabel() {
+        String getPhoneNumberSuffix() {
             String digits = phoneNumber.replaceAll("\\D", "");
-            String suffix = digits.length() > 4
-                    ? digits.substring(digits.length() - 4) : digits;
-            return displayName + "  •  ending " + suffix;
+            return digits.length() > 4 ? digits.substring(digits.length() - 4) : digits;
+        }
+
+        String getChooserLabel() {
+            return displayName + "  •  ending " + getPhoneNumberSuffix();
         }
     }
 
@@ -321,10 +325,12 @@ public class ChatActivity extends Activity {
         panel.addView(divider, dividerParams);
 
         Button nicknames = createDrawerButton("♧   Contact Nicknames");
+        Button preferredContacts = createDrawerButton("★   Preferred Contacts");
         Button settings = createDrawerButton("⚙   Settings");
         Button theme = createDrawerButton("◐   Theme");
         Button logout = createDrawerButton("↪   Log Out");
         panel.addView(nicknames);
+        panel.addView(preferredContacts);
         panel.addView(settings);
         panel.addView(theme);
         panel.addView(logout);
@@ -345,6 +351,7 @@ public class ChatActivity extends Activity {
         newChat.setOnClickListener(v -> { drawer.dismiss(); createNewConversation(); });
         searchChats.setOnClickListener(v -> { drawer.dismiss(); showSearchChatsDialog(); });
         nicknames.setOnClickListener(v -> { drawer.dismiss(); showContactNicknamesDialog(); });
+        preferredContacts.setOnClickListener(v -> { drawer.dismiss(); showPreferredContactsDialog(); });
         settings.setOnClickListener(v -> { drawer.dismiss(); showSettingsDialog(); });
         theme.setOnClickListener(v -> { drawer.dismiss(); showThemeDialog(); });
         logout.setOnClickListener(v -> {
@@ -1634,6 +1641,147 @@ public class ChatActivity extends Activity {
         }
     }
 
+    // ---------------------------------------------------------------------
+    // Preferred contacts (stored only on this device)
+    // ---------------------------------------------------------------------
+
+    private JSONArray getSavedPreferredContacts() {
+        String raw = getSharedPreferences(CONTACT_PREFERENCES_PREFS, MODE_PRIVATE)
+                .getString(CONTACT_PREFERENCES_KEY, "[]");
+        try {
+            return new JSONArray(raw);
+        } catch (JSONException exception) {
+            android.util.Log.e("PAI_CONTACTS", "Saved preferred-contact data was invalid.", exception);
+            return new JSONArray();
+        }
+    }
+
+    private JSONObject findSavedPreferredContact(String requestedName) {
+        String key = normalizeContactNicknameKey(requestedName);
+        if (key.isEmpty()) return null;
+        JSONArray preferred = getSavedPreferredContacts();
+        for (int i = 0; i < preferred.length(); i++) {
+            JSONObject item = preferred.optJSONObject(i);
+            if (item != null && key.equals(item.optString("queryKey", ""))) return item;
+        }
+        return null;
+    }
+
+    private void savePreferredContact(String requestedName, ContactMatch contact) {
+        if (contact == null || contact.contactId <= 0 || contact.phoneNumber.trim().isEmpty()) return;
+        String key = normalizeContactNicknameKey(requestedName);
+        if (key.isEmpty()) return;
+        JSONArray existing = getSavedPreferredContacts();
+        JSONArray updated = new JSONArray();
+        try {
+            for (int i = 0; i < existing.length(); i++) {
+                JSONObject item = existing.optJSONObject(i);
+                if (item != null && !key.equals(item.optString("queryKey", ""))) {
+                    updated.put(item);
+                }
+            }
+            JSONObject record = new JSONObject();
+            record.put("queryKey", key);
+            record.put("queryLabel", requestedName.trim());
+            record.put("contactId", contact.contactId);
+            record.put("displayName", contact.displayName);
+            record.put("phoneNumber", contact.phoneNumber);
+            record.put("savedAt", System.currentTimeMillis());
+            updated.put(record);
+            getSharedPreferences(CONTACT_PREFERENCES_PREFS, MODE_PRIVATE)
+                    .edit().putString(CONTACT_PREFERENCES_KEY, updated.toString()).apply();
+        } catch (JSONException exception) {
+            android.util.Log.e("PAI_CONTACTS", "Could not save preferred contact.", exception);
+            showMessage("P AI could not remember that preference. The call can still continue.");
+        }
+    }
+
+    private void confirmRememberPreferredContact(String requestedName, ContactMatch contact) {
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("REMEMBER THIS CONTACT?")
+                .setMessage("Use " + contact.displayName + " (number ending "
+                        + contact.getPhoneNumberSuffix()
+                        + ") whenever you ask P AI to call " + requestedName
+                        + "? This preference stays on this phone.")
+                .setPositiveButton("REMEMBER & CALL", (d, which) -> {
+                    savePreferredContact(requestedName, contact);
+                    addChatMessage("P AI", "I'll remember " + contact.displayName
+                            + " as your preferred match for " + requestedName
+                            + " on this phone.");
+                    placeDirectCall(contact);
+                })
+                .setNegativeButton("CALL ONCE", (d, which) -> placeDirectCall(contact))
+                .setNeutralButton("CANCEL", (d, which) -> {
+                    updateStatus("Call cancelled.");
+                    addChatMessage("P AI", "Okay, I cancelled the call.");
+                })
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, lightTheme);
+    }
+
+    private void showPreferredContactsDialog() {
+        JSONArray preferred = getSavedPreferredContacts();
+        ArrayList<String> labels = new ArrayList<>();
+        ArrayList<String> keys = new ArrayList<>();
+        for (int i = 0; i < preferred.length(); i++) {
+            JSONObject item = preferred.optJSONObject(i);
+            if (item == null) continue;
+            String query = item.optString("queryLabel", item.optString("queryKey", ""));
+            String name = item.optString("displayName", "Unknown contact");
+            if (query.isEmpty()) continue;
+            labels.add(query + "  →  " + name);
+            keys.add(item.optString("queryKey", ""));
+        }
+
+        if (labels.isEmpty()) {
+            AlertDialog empty = new AlertDialog.Builder(this)
+                    .setTitle("PREFERRED CONTACTS")
+                    .setMessage("No preferred contacts saved yet. When a name matches more than one contact, choose the correct person and select REMEMBER & CALL.")
+                    .setPositiveButton("OK", null)
+                    .create();
+            empty.show();
+            PAITheme.styleDialog(empty, lightTheme);
+            return;
+        }
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("PREFERRED CONTACTS")
+                .setItems(labels.toArray(new String[0]), (d, which) -> {
+                    if (which >= 0 && which < keys.size()) {
+                        confirmRemovePreferredContact(keys.get(which), labels.get(which));
+                    }
+                })
+                .setNegativeButton("CLOSE", null)
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, lightTheme);
+    }
+
+    private void confirmRemovePreferredContact(String queryKey, String label) {
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("REMOVE PREFERENCE")
+                .setMessage("Remove this saved calling preference?\n\n" + label
+                        + "\n\nYour phone contact will not be changed.")
+                .setPositiveButton("REMOVE", (d, which) -> {
+                    JSONArray existing = getSavedPreferredContacts();
+                    JSONArray updated = new JSONArray();
+                    for (int i = 0; i < existing.length(); i++) {
+                        JSONObject item = existing.optJSONObject(i);
+                        if (item != null && !queryKey.equals(item.optString("queryKey", ""))) {
+                            updated.put(item);
+                        }
+                    }
+                    getSharedPreferences(CONTACT_PREFERENCES_PREFS, MODE_PRIVATE)
+                            .edit().putString(CONTACT_PREFERENCES_KEY, updated.toString()).apply();
+                    showMessage("Preferred contact removed. P AI will ask you again if the name is ambiguous.");
+                })
+                .setNegativeButton("CANCEL", null)
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, lightTheme);
+    }
+
     private void startContactNicknamePicker() {
         if (checkSelfPermission(Manifest.permission.READ_CONTACTS)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -1915,9 +2063,14 @@ public class ChatActivity extends Activity {
             JSONObject nicknameRecord = findSavedNickname(contactName);
             ContactMatch verifiedNickname = nicknameRecord == null
                     ? null : findVerifiedNicknameContact(nicknameRecord);
-            ArrayList<ContactMatch> matches = nicknameRecord != null
+            JSONObject preferredRecord = nicknameRecord == null
+                    ? findSavedPreferredContact(contactName) : null;
+            ContactMatch verifiedPreferred = preferredRecord == null
+                    ? null : findVerifiedNicknameContact(preferredRecord);
+            ArrayList<ContactMatch> matches = nicknameRecord != null || verifiedPreferred != null
                     ? new ArrayList<>() : queryPhoneContacts(contactName);
             if (verifiedNickname != null) matches.add(verifiedNickname);
+            if (verifiedPreferred != null) matches.add(verifiedPreferred);
             runOnUiThread(() -> {
                 if (isActivityDestroyed || isFinishing()) return;
 
@@ -1948,7 +2101,7 @@ public class ChatActivity extends Activity {
                         .setTitle("Which contact should I call?")
                         .setItems(labels, (dialog, which) -> {
                             if (which >= 0 && which < matches.size()) {
-                                placeDirectCall(matches.get(which));
+                                confirmRememberPreferredContact(contactName, matches.get(which));
                             }
                         })
                         .setNegativeButton("Cancel", (dialog, which) -> {
