@@ -2484,6 +2484,13 @@ public class MainActivity extends Activity {
         healthPanel.addView(healthSubtitle, healthSubtitleParams);
         content.addView(healthPanel);
 
+        // Record distinct maintenance observations to identify recurring conditions.
+        String storageHistory = recordMaintenanceObservation("storage", storagePercent >= 80);
+        String memoryHistory = recordMaintenanceObservation("memory", lowMemory || ramPercent >= 90);
+        String batteryHistory = recordMaintenanceObservation("battery", batteryAttention);
+        String thermalHistory = recordMaintenanceObservation("thermal",
+                thermalStatus >= android.os.PowerManager.THERMAL_STATUS_MODERATE);
+
         LinearLayout actionPanel = new LinearLayout(this);
         actionPanel.setOrientation(LinearLayout.VERTICAL);
         actionPanel.setPadding(dp(16), dp(15), dp(16), dp(15));
@@ -2513,6 +2520,27 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         actionPanelParams.topMargin = dp(12);
         content.addView(actionPanel, actionPanelParams);
+
+        LinearLayout historyPanel = new LinearLayout(this);
+        historyPanel.setOrientation(LinearLayout.VERTICAL);
+        historyPanel.setPadding(dp(16), dp(15), dp(16), dp(15));
+        historyPanel.setBackground(roundedBackground(PANEL_LIGHT, 16, BLUE));
+        historyPanel.addView(createText("MAINTENANCE HISTORY", 13, CYAN, true));
+        TextView historyIntro = createText(
+                "P AI tracks repeated warnings locally. A repeat is counted only when observations are at least six hours apart.",
+                11, MUTED, false);
+        LinearLayout.LayoutParams historyIntroParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        historyIntroParams.topMargin = dp(5);
+        historyPanel.addView(historyIntro, historyIntroParams);
+        addMaintenanceHistoryRow(historyPanel, "STORAGE", storageHistory);
+        addMaintenanceHistoryRow(historyPanel, "MEMORY", memoryHistory);
+        addMaintenanceHistoryRow(historyPanel, "BATTERY", batteryHistory);
+        addMaintenanceHistoryRow(historyPanel, "THERMAL", thermalHistory);
+        LinearLayout.LayoutParams historyPanelParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        historyPanelParams.topMargin = dp(12);
+        content.addView(historyPanel, historyPanelParams);
 
         TextView readingsTitle = createText("LIVE DEVICE READINGS", 13, CYAN, true);
         LinearLayout.LayoutParams sectionParams = new LinearLayout.LayoutParams(
@@ -3232,6 +3260,55 @@ public class MainActivity extends Activity {
                 message,
                 Toast.LENGTH_LONG
         ).show();
+    }
+
+    // =========================================================
+    // LOCAL MAINTENANCE HISTORY
+    // =========================================================
+
+    private String recordMaintenanceObservation(String key, boolean active) {
+        android.content.SharedPreferences history = getSharedPreferences(
+                "pai_maintenance_history", MODE_PRIVATE);
+        String prefix = key + "_";
+        long now = System.currentTimeMillis();
+        long lastObserved = history.getLong(prefix + "last_observed", 0L);
+        int occurrences = history.getInt(prefix + "occurrences", 0);
+
+        if (!active) {
+            history.edit()
+                    .putLong(prefix + "last_observed", 0L)
+                    .putInt(prefix + "occurrences", 0)
+                    .apply();
+            return "CLEAR — No active warning in the latest check.";
+        }
+
+        // Count a repeat only after six hours; reset the streak after a gap over 48 hours.
+        if (lastObserved == 0L || now - lastObserved >= 6L * 60L * 60L * 1000L) {
+            occurrences = lastObserved > 0L
+                    && now - lastObserved > 48L * 60L * 60L * 1000L
+                    ? 1 : occurrences + 1;
+            history.edit()
+                    .putLong(prefix + "last_observed", now)
+                    .putInt(prefix + "occurrences", occurrences)
+                    .apply();
+        }
+
+        if (occurrences >= 2) {
+            return "RECURRING — Detected in " + occurrences
+                    + " separate observations. Review the recommended action.";
+        }
+        return "NEW — First recorded observation. Check again later to see whether it persists.";
+    }
+
+    private void addMaintenanceHistoryRow(LinearLayout parent, String label, String detail) {
+        TextView row = createText(label + "\n" + detail, 11, WHITE, false);
+        row.setLineSpacing(dp(2), 1.0f);
+        row.setPadding(dp(11), dp(9), dp(11), dp(9));
+        row.setBackground(roundedBackground(PANEL, 10, PANEL_LIGHT));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = dp(7);
+        parent.addView(row, params);
     }
 
     // =========================================================
