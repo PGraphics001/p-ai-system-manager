@@ -7,8 +7,10 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- MICROPHONE ACCESS -->
+    <!-- MICROPHONE AND SMART CONTACT CALLING -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
 
     <!-- FOREGROUND VOICE SERVICE -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
