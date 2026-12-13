@@ -2533,7 +2533,7 @@ public class MainActivity extends Activity {
         historyPanel.setBackground(roundedBackground(PANEL_LIGHT, 16, BLUE));
         historyPanel.addView(createText("MAINTENANCE HISTORY", 13, CYAN, true));
         TextView historyIntro = createText(
-                "P AI tracks repeated warnings locally. A repeat is counted only when observations are at least six hours apart.",
+                "Warning records stay on this device. Repeats are counted only when observations are at least six hours apart. You control manual clearing below.",
                 11, MUTED, false);
         LinearLayout.LayoutParams historyIntroParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -2543,6 +2543,35 @@ public class MainActivity extends Activity {
         addMaintenanceHistoryRow(historyPanel, "MEMORY", memoryHistory);
         addMaintenanceHistoryRow(historyPanel, "BATTERY", batteryHistory);
         addMaintenanceHistoryRow(historyPanel, "THERMAL", thermalHistory);
+
+        TextView clearHistory = createText("CLEAR MAINTENANCE HISTORY", 11, CYAN, true);
+        clearHistory.setGravity(Gravity.CENTER);
+        clearHistory.setPadding(dp(14), dp(12), dp(14), dp(12));
+        clearHistory.setBackground(roundedBackground(PANEL, 10, CYAN));
+        clearHistory.setClickable(true);
+        clearHistory.setFocusable(true);
+        LinearLayout.LayoutParams clearHistoryParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clearHistoryParams.topMargin = dp(10);
+        historyPanel.addView(clearHistory, clearHistoryParams);
+        clearHistory.setOnClickListener(v -> {
+            AlertDialog confirm = new AlertDialog.Builder(this)
+                    .setTitle("Clear maintenance history?")
+                    .setMessage("This permanently clears P AI's locally stored maintenance warning records for storage, memory, battery and thermal status. It does not affect your account, settings, conversations, files or device data.")
+                    .setPositiveButton("Clear history", (dialog, which) -> {
+                        getSharedPreferences("pai_maintenance_history", MODE_PRIVATE)
+                                .edit()
+                                .clear()
+                                .apply();
+                        Toast.makeText(this, "Maintenance history cleared.", Toast.LENGTH_SHORT).show();
+                        openTools();
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .create();
+            confirm.show();
+            PAITheme.styleDialog(confirm, false);
+        });
+
         LinearLayout.LayoutParams historyPanelParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         historyPanelParams.topMargin = dp(12);
