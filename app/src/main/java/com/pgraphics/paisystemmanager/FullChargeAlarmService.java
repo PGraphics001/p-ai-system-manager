@@ -38,6 +38,7 @@ public class FullChargeAlarmService extends Service {
     private boolean monitorEnabled = false;
     private boolean alarmRinging = false;
     private boolean fullChargeAlreadyAlerted = false;
+    private boolean alarmDismissed = false;
     private int currentPercent = -1;
     private boolean currentlyPlugged = false;
 
@@ -55,12 +56,18 @@ public class FullChargeAlarmService extends Service {
             int plugged = intent.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0);
 
             currentPercent = level >= 0 && scale > 0 ? (level * 100 / scale) : -1;
-            currentlyPlugged = plugged != 0;
+            // Prefer Android's explicit plug source. A CHARGING status is a
+            // safe fallback for devices that briefly report an unknown plug source.
+            currentlyPlugged = plugged != 0
+                    || status == android.os.BatteryManager.BATTERY_STATUS_CHARGING;
 
             if (!currentlyPlugged) {
                 fullChargeAlreadyAlerted = false;
+                alarmDismissed = false;
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                        .putBoolean("full_charge_alerted", false).apply();
+                        .putBoolean("full_charge_alerted", false)
+                        .putBoolean("alarm_dismissed", false)
+                        .apply();
                 if (alarmRinging) {
                     stopAlarmSound();
                     updateNotification("Charger disconnected. Full-charge alarm reset.");
@@ -76,8 +83,11 @@ public class FullChargeAlarmService extends Service {
 
             if (monitorEnabled && fullyCharged && !fullChargeAlreadyAlerted) {
                 fullChargeAlreadyAlerted = true;
+                alarmDismissed = false;
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                        .putBoolean("full_charge_alerted", true).apply();
+                        .putBoolean("full_charge_alerted", true)
+                        .putBoolean("alarm_dismissed", false)
+                        .apply();
                 startAlarmSound();
                 updateNotification("Battery fully charged. Tap Stop alarm when ready.");
             } else if (monitorEnabled && !alarmRinging) {
@@ -91,8 +101,10 @@ public class FullChargeAlarmService extends Service {
     public void onCreate() {
         super.onCreate();
         createNotificationChannel();
-        fullChargeAlreadyAlerted = getSharedPreferences(PREFS, MODE_PRIVATE)
-                .getBoolean("full_charge_alerted", false);
+        android.content.SharedPreferences prefs =
+                getSharedPreferences(PREFS, MODE_PRIVATE);
+        fullChargeAlreadyAlerted = prefs.getBoolean("full_charge_alerted", false);
+        alarmDismissed = prefs.getBoolean("alarm_dismissed", false);
     }
 
     @Override
@@ -103,9 +115,11 @@ public class FullChargeAlarmService extends Service {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putBoolean("enabled", false)
                     .putBoolean("full_charge_alerted", false)
+                    .putBoolean("alarm_dismissed", false)
                     .apply();
             monitorEnabled = false;
             fullChargeAlreadyAlerted = false;
+            alarmDismissed = false;
             stopAlarmSound();
             stopForeground(true);
             stopSelf();
@@ -130,6 +144,11 @@ public class FullChargeAlarmService extends Service {
 
         if (ACTION_DISMISS.equals(action)) {
             stopAlarmSound();
+            if (monitorEnabled) {
+                alarmDismissed = true;
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putBoolean("alarm_dismissed", true).apply();
+            }
             if (!monitorEnabled) {
                 stopForeground(true);
                 stopSelf();
@@ -147,6 +166,12 @@ public class FullChargeAlarmService extends Service {
                 buildNotification("Monitoring battery offline."));
         registerBatteryReceiver();
         readCurrentBatteryState();
+
+        // If Android recreates this foreground service while the battery is
+        // still full, resume an alarm that the user had not dismissed.
+        if (fullChargeAlreadyAlerted && !alarmDismissed && currentlyPlugged) {
+            startAlarmSound();
+        }
         return START_STICKY;
     }
 
@@ -200,8 +225,13 @@ public class FullChargeAlarmService extends Service {
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setOngoing(monitorEnabled || alarmRinging)
                 .setOnlyAlertOnce(true)
-                .addAction(android.R.drawable.ic_media_pause, "STOP ALARM", dismissPending)
                 .build();
+
+        if (alarmRinging) {
+            builder.addAction(android.R.drawable.ic_media_pause,
+                    "STOP ALARM", dismissPending);
+        }
+        return builder.build();
     }
 
     private void updateNotification(String message) {
