@@ -46,6 +46,8 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -163,6 +165,9 @@ public class ChatActivity extends Activity {
     private String activeSpeechFinalUtteranceId;
     private String pendingContactCallQuery;
     private ContactMatch pendingContactCallMatch;
+
+    private static final String CONTACT_USAGE_PREFS = "pai_contact_usage";
+    private static final String CONTACT_USAGE_KEY = "initiated_calls";
 
     private static final class ContactMatch {
         final long contactId;
@@ -326,11 +331,13 @@ public class ChatActivity extends Activity {
 
         Button nicknames = createDrawerButton("♧   Contact Nicknames");
         Button preferredContacts = createDrawerButton("★   Preferred Contacts");
+        Button frequentContacts = createDrawerButton("◷   Frequent Contacts");
         Button settings = createDrawerButton("⚙   Settings");
         Button theme = createDrawerButton("◐   Theme");
         Button logout = createDrawerButton("↪   Log Out");
         panel.addView(nicknames);
         panel.addView(preferredContacts);
+        panel.addView(frequentContacts);
         panel.addView(settings);
         panel.addView(theme);
         panel.addView(logout);
@@ -352,6 +359,7 @@ public class ChatActivity extends Activity {
         searchChats.setOnClickListener(v -> { drawer.dismiss(); showSearchChatsDialog(); });
         nicknames.setOnClickListener(v -> { drawer.dismiss(); showContactNicknamesDialog(); });
         preferredContacts.setOnClickListener(v -> { drawer.dismiss(); showPreferredContactsDialog(); });
+        frequentContacts.setOnClickListener(v -> { drawer.dismiss(); showFrequentContactsDialog(); });
         settings.setOnClickListener(v -> { drawer.dismiss(); showSettingsDialog(); });
         theme.setOnClickListener(v -> { drawer.dismiss(); showThemeDialog(); });
         logout.setOnClickListener(v -> {
@@ -1782,6 +1790,136 @@ public class ChatActivity extends Activity {
         PAITheme.styleDialog(dialog, lightTheme);
     }
 
+    // ---------------------------------------------------------------------
+    // Frequent contact intelligence (local, initiated-call events only)
+    // ---------------------------------------------------------------------
+
+    private JSONArray getContactUsageRecords() {
+        String raw = getSharedPreferences(CONTACT_USAGE_PREFS, MODE_PRIVATE)
+                .getString(CONTACT_USAGE_KEY, "[]");
+        try {
+            return new JSONArray(raw);
+        } catch (JSONException exception) {
+            android.util.Log.e("PAI_CALLS", "Saved contact usage data was invalid.", exception);
+            return new JSONArray();
+        }
+    }
+
+    private void recordCallInitiated(ContactMatch contact) {
+        if (contact == null || contact.contactId <= 0 || contact.phoneNumber.trim().isEmpty()) return;
+        String digits = contact.phoneNumber.replaceAll("\\D", "");
+        if (digits.isEmpty()) return;
+        String recordKey = contact.contactId + ":" + digits;
+        JSONArray existing = getContactUsageRecords();
+        JSONArray updated = new JSONArray();
+        boolean found = false;
+        long now = System.currentTimeMillis();
+        try {
+            for (int i = 0; i < existing.length(); i++) {
+                JSONObject item = existing.optJSONObject(i);
+                if (item == null) continue;
+                if (recordKey.equals(item.optString("recordKey", ""))) {
+                    JSONObject refreshed = new JSONObject(item.toString());
+                    refreshed.put("count", Math.max(0, item.optInt("count", 0)) + 1);
+                    refreshed.put("lastInitiated", now);
+                    refreshed.put("displayName", contact.displayName);
+                    updated.put(refreshed);
+                    found = true;
+                } else {
+                    updated.put(item);
+                }
+            }
+            if (!found) {
+                JSONObject item = new JSONObject();
+                item.put("recordKey", recordKey);
+                item.put("contactId", contact.contactId);
+                item.put("displayName", contact.displayName);
+                item.put("phoneNumber", contact.phoneNumber);
+                item.put("count", 1);
+                item.put("firstInitiated", now);
+                item.put("lastInitiated", now);
+                updated.put(item);
+            }
+            getSharedPreferences(CONTACT_USAGE_PREFS, MODE_PRIVATE)
+                    .edit().putString(CONTACT_USAGE_KEY, updated.toString()).apply();
+        } catch (JSONException exception) {
+            android.util.Log.e("PAI_CALLS", "Could not update local contact usage.", exception);
+        }
+    }
+
+    private void showFrequentContactsDialog() {
+        JSONArray records = getContactUsageRecords();
+        ArrayList<JSONObject> ranked = new ArrayList<>();
+        for (int i = 0; i < records.length(); i++) {
+            JSONObject item = records.optJSONObject(i);
+            if (item != null && item.optInt("count", 0) > 0) ranked.add(item);
+        }
+        Collections.sort(ranked, (left, right) ->
+                Integer.compare(right.optInt("count", 0), left.optInt("count", 0)));
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(16), dp(8), dp(16), dp(8));
+        TextView explanation = new TextView(this);
+        explanation.setText("Ranked by calls P AI successfully started from this app. This does not measure completed conversations or calls made outside P AI. Data stays on this phone.");
+        explanation.setTextColor(secondaryTextColor);
+        explanation.setTextSize(13);
+        explanation.setPadding(0, 0, 0, dp(12));
+        content.addView(explanation);
+
+        if (ranked.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText("No calling activity recorded yet. When P AI successfully opens a direct call, that contact will appear here.");
+            empty.setTextColor(primaryTextColor);
+            empty.setTextSize(14);
+            content.addView(empty);
+        } else {
+            int limit = Math.min(20, ranked.size());
+            for (int i = 0; i < limit; i++) {
+                JSONObject item = ranked.get(i);
+                TextView row = new TextView(this);
+                row.setText((i + 1) + ". " + item.optString("displayName", "Unknown contact")
+                        + "\\n" + item.optInt("count", 0) + " call"
+                        + (item.optInt("count", 0) == 1 ? "" : "s") + " initiated");
+                row.setTextColor(primaryTextColor);
+                row.setTextSize(15);
+                row.setPadding(dp(8), dp(10), dp(8), dp(10));
+                content.addView(row);
+                View divider = new View(this);
+                divider.setBackgroundColor(lightTheme ? Color.rgb(220, 228, 238) : Color.rgb(35, 67, 105));
+                content.addView(divider, new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
+            }
+        }
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("FREQUENT CONTACTS")
+                .setView(content)
+                .setPositiveButton("CLOSE", null)
+                .setNeutralButton("CLEAR HISTORY", null)
+                .create();
+        dialog.setOnShowListener(ignored -> {
+            PAITheme.styleDialog(dialog, lightTheme);
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+                AlertDialog confirm = new AlertDialog.Builder(this)
+                        .setTitle("CLEAR CALLING HISTORY?")
+                        .setMessage("This clears only P AI's local contact-usage counts. It will not delete contacts, phone call logs, nicknames, or preferred contacts.")
+                        .setPositiveButton("CLEAR", (d, which) -> {
+                            getSharedPreferences(CONTACT_USAGE_PREFS, MODE_PRIVATE)
+                                    .edit().remove(CONTACT_USAGE_KEY).apply();
+                            dialog.dismiss();
+                            showMessage("P AI's local frequent-contact history has been cleared.");
+                        })
+                        .setNegativeButton("CANCEL", null)
+                        .create();
+                confirm.show();
+                PAITheme.styleDialog(confirm, lightTheme);
+            });
+        });
+        dialog.show();
+        PAITheme.styleDialog(dialog, lightTheme);
+    }
+
     private void startContactNicknamePicker() {
         if (checkSelfPermission(Manifest.permission.READ_CONTACTS)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -2214,6 +2352,9 @@ public class ChatActivity extends Activity {
             updateStatus("Calling " + contact.displayName + "...");
             addChatMessage("P AI", "Calling " + contact.displayName + " now.");
             startActivity(callIntent);
+            // Count only after Android accepts the ACTION_CALL launch. This is not proof
+            // that the recipient answered or that a conversation was completed.
+            recordCallInitiated(contact);
         } catch (SecurityException exception) {
             updateStatus("Phone permission was denied.");
             showMessage("Android did not grant P AI permission to place the call.");
