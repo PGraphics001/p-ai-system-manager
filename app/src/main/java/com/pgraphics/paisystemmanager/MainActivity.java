@@ -2785,7 +2785,7 @@ public class MainActivity extends Activity {
                 startFullChargeAlarmService(FullChargeAlarmService.ACTION_DISMISS));
 
         TextView note = createText(
-                "The alarm rings once per charging session and resets when the charger is unplugged. Keep P AI's background activity allowed on your phone for the most reliable monitoring.",
+                "The alarm rings once per charging session and resets when the charger is unplugged. On Xiaomi/Redmi phones, allow Autostart and set P AI battery use to No restrictions where those options are available.",
                 10, MUTED, false);
         note.setLineSpacing(dp(2), 1.0f);
         LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(
@@ -2793,11 +2793,37 @@ public class MainActivity extends Activity {
         noteParams.topMargin = dp(10);
         panel.addView(note, noteParams);
 
+        TextView appSettings = createText("OPEN P AI BACKGROUND SETTINGS", 11, CYAN, true);
+        appSettings.setGravity(Gravity.CENTER);
+        appSettings.setPadding(dp(10), dp(12), dp(10), dp(12));
+        appSettings.setBackground(roundedBackground(PANEL_LIGHT, 9, CYAN));
+        appSettings.setClickable(true);
+        appSettings.setFocusable(true);
+        LinearLayout.LayoutParams settingsParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        settingsParams.topMargin = dp(9);
+        panel.addView(appSettings, settingsParams);
+        appSettings.setOnClickListener(v -> openFullChargeBackgroundSettings());
+
         LinearLayout.LayoutParams panelParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         panelParams.topMargin = dp(10);
         panelParams.bottomMargin = dp(8);
         content.addView(panel, panelParams);
+    }
+
+    private void openFullChargeBackgroundSettings() {
+        try {
+            Intent settingsIntent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            settingsIntent.setData(android.net.Uri.parse("package:" + getPackageName()));
+            startActivity(settingsIntent);
+        } catch (Exception exception) {
+            Toast.makeText(this,
+                    "Unable to open P AI app settings on this device.",
+                    Toast.LENGTH_LONG).show();
+            android.util.Log.e("PAI_CHARGE_ALARM",
+                    "Could not open app background settings.", exception);
+        }
     }
 
     private boolean requestFullChargeAlarmActionIfNeeded(String action) {
