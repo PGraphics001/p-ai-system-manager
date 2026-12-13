@@ -3,6 +3,7 @@ package com.pgraphics.paisystemmanager;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.ActivityManager;
+import android.Manifest;
 import android.content.Intent;
 import android.content.Context;
 import android.content.pm.PackageManager;
@@ -76,6 +77,8 @@ public class MainActivity extends Activity {
 
     private AuthSessionManager sessionManager;
     private boolean signingOut = false;
+    private static final int REQUEST_FULL_CHARGE_NOTIFICATION_PERMISSION = 2103;
+    private String pendingFullChargeAlarmAction;
 
     // =========================================================
     // ACTIVITY LIFECYCLE
@@ -2726,6 +2729,10 @@ public class MainActivity extends Activity {
             String action = currentlyEnabled
                     ? FullChargeAlarmService.ACTION_DISABLE
                     : FullChargeAlarmService.ACTION_ENABLE;
+            if (!currentlyEnabled
+                    && !requestFullChargeAlarmActionIfNeeded(action)) {
+                return;
+            }
             startFullChargeAlarmService(action);
             boolean newState = !currentlyEnabled;
             status.setText(newState
@@ -2756,6 +2763,10 @@ public class MainActivity extends Activity {
         actions.addView(test, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         test.setOnClickListener(v -> {
+            if (!requestFullChargeAlarmActionIfNeeded(
+                    FullChargeAlarmService.ACTION_TEST)) {
+                return;
+            }
             startFullChargeAlarmService(FullChargeAlarmService.ACTION_TEST);
             Toast.makeText(this, "Testing the offline alarm sound.", Toast.LENGTH_SHORT).show();
         });
@@ -2787,6 +2798,57 @@ public class MainActivity extends Activity {
         panelParams.topMargin = dp(10);
         panelParams.bottomMargin = dp(8);
         content.addView(panel, panelParams);
+    }
+
+    private boolean requestFullChargeAlarmActionIfNeeded(String action) {
+        if (Build.VERSION.SDK_INT < 33
+                || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED) {
+            return true;
+        }
+
+        pendingFullChargeAlarmAction = action;
+        requestPermissions(
+                new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                REQUEST_FULL_CHARGE_NOTIFICATION_PERMISSION);
+        return false;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+                                           int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+
+        if (requestCode != REQUEST_FULL_CHARGE_NOTIFICATION_PERMISSION) {
+            return;
+        }
+
+        String action = pendingFullChargeAlarmAction;
+        pendingFullChargeAlarmAction = null;
+
+        if (action == null) {
+            return;
+        }
+
+        if (grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            startFullChargeAlarmService(action);
+            if (FullChargeAlarmService.ACTION_ENABLE.equals(action)) {
+                buildDashboard();
+                updateDeviceInformation();
+                Toast.makeText(this,
+                        "P AI full-charge monitoring enabled.",
+                        Toast.LENGTH_SHORT).show();
+            } else if (FullChargeAlarmService.ACTION_TEST.equals(action)) {
+                Toast.makeText(this,
+                        "Testing the offline alarm sound.",
+                        Toast.LENGTH_SHORT).show();
+            }
+        } else {
+            Toast.makeText(this,
+                    "Allow P AI notifications to use the full-charge monitor reliably.",
+                    Toast.LENGTH_LONG).show();
+        }
     }
 
     private void startFullChargeAlarmService(String action) {
