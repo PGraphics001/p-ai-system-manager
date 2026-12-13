@@ -6,6 +6,9 @@ import android.app.ActivityManager;
 import android.Manifest;
 import android.content.Intent;
 import android.content.Context;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.DocumentsContract;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -27,6 +30,13 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.text.DecimalFormat;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 public class MainActivity extends Activity {
 
@@ -79,6 +89,28 @@ public class MainActivity extends Activity {
     private boolean signingOut = false;
     private static final int REQUEST_FULL_CHARGE_NOTIFICATION_PERMISSION = 2103;
     private String pendingFullChargeAlarmAction;
+    private static final int REQUEST_STORAGE_TREE = 2104;
+    private static final int MAX_STORAGE_SCAN_DOCUMENTS = 12000;
+    private static final int MAX_STORAGE_SCAN_DEPTH = 20;
+
+    private static class StorageScanEntry {
+        final String name;
+        final long size;
+
+        StorageScanEntry(String name, long size) {
+            this.name = name;
+            this.size = Math.max(0L, size);
+        }
+    }
+
+    private static class StorageScanResult {
+        long measuredBytes;
+        int files;
+        int folders;
+        int inaccessibleFolders;
+        boolean limitReached;
+        final List<StorageScanEntry> largestFiles = new ArrayList<>();
+    }
 
     // =========================================================
     // ACTIVITY LIFECYCLE
@@ -3251,8 +3283,8 @@ public class MainActivity extends Activity {
         addStorageActionButton(content, "OPEN ANDROID STORAGE SETTINGS",
                 "Let Android show device-wide storage categories and its recommended cleanup options.",
                 v -> openAndroidStorageSettings());
-        addStorageActionButton(content, "BROWSE FILES AND LARGE ITEMS",
-                "Open Android's file picker. You choose what to inspect; P AI does not scan or delete personal files.",
+        addStorageActionButton(content, "ANALYSE A FOLDER FOR LARGE FILES",
+                "Choose a folder using Android's secure folder picker. P AI reads file names and sizes only, then lists the largest items. Nothing is deleted.",
                 v -> openStorageFileBrowser());
         addStorageActionButton(content, "CLEAR P AI TEMPORARY CACHE",
                 "Remove only P AI's temporary cache files. Chat history, account data and personal files are not targeted.",
@@ -3319,14 +3351,200 @@ public class MainActivity extends Activity {
 
     private void openStorageFileBrowser() {
         try {
-            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-            intent.addCategory(Intent.CATEGORY_OPENABLE);
-            intent.setType("*/*");
-            startActivity(intent);
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            startActivityForResult(intent, REQUEST_STORAGE_TREE);
         } catch (Exception exception) {
-            showMessage("Android's file browser could not be opened.");
-            android.util.Log.e("PAI_STORAGE", "Unable to open file browser.", exception);
+            showMessage("Android's folder picker could not be opened.");
+            android.util.Log.e("PAI_STORAGE", "Unable to open folder picker.", exception);
         }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_STORAGE_TREE || resultCode != RESULT_OK
+                || data == null || data.getData() == null) {
+            return;
+        }
+
+        Uri treeUri = data.getData();
+        int grantedFlags = data.getFlags()
+                & (Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        try {
+            getContentResolver().takePersistableUriPermission(treeUri, grantedFlags);
+        } catch (Exception exception) {
+            android.util.Log.w("PAI_STORAGE",
+                    "Folder permission could not be persisted; scanning with the temporary grant.",
+                    exception);
+        }
+
+        Toast.makeText(this, "Analysing the selected folder. Please wait.",
+                Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            StorageScanResult result = scanSelectedStorageTree(treeUri);
+            runOnUiThread(() -> showStorageScanResults(result));
+        }, "PAI-Storage-Scanner").start();
+    }
+
+    private StorageScanResult scanSelectedStorageTree(Uri treeUri) {
+        StorageScanResult result = new StorageScanResult();
+        ArrayDeque<StorageScanNode> pending = new ArrayDeque<>();
+        Set<String> visited = new HashSet<>();
+        try {
+            String rootDocumentId = DocumentsContract.getTreeDocumentId(treeUri);
+            Uri rootDocumentUri = DocumentsContract.buildDocumentUriUsingTree(
+                    treeUri, rootDocumentId);
+            pending.add(new StorageScanNode(rootDocumentUri, 0));
+            visited.add(rootDocumentId);
+        } catch (Exception exception) {
+            result.inaccessibleFolders++;
+            return result;
+        }
+
+        String[] projection = {
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_SIZE
+        };
+
+        int scannedDocuments = 0;
+        while (!pending.isEmpty()) {
+            StorageScanNode node = pending.removeFirst();
+            if (node.depth > MAX_STORAGE_SCAN_DEPTH) {
+                result.limitReached = true;
+                continue;
+            }
+
+            Uri childrenUri;
+            try {
+                String documentId = DocumentsContract.getDocumentId(node.documentUri);
+                childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+                        treeUri, documentId);
+            } catch (Exception exception) {
+                result.inaccessibleFolders++;
+                continue;
+            }
+
+            Cursor cursor = null;
+            try {
+                cursor = getContentResolver().query(
+                        childrenUri, projection, null, null, null);
+                if (cursor == null) {
+                    result.inaccessibleFolders++;
+                    continue;
+                }
+
+                int idColumn = cursor.getColumnIndex(
+                        DocumentsContract.Document.COLUMN_DOCUMENT_ID);
+                int nameColumn = cursor.getColumnIndex(
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+                int mimeColumn = cursor.getColumnIndex(
+                        DocumentsContract.Document.COLUMN_MIME_TYPE);
+                int sizeColumn = cursor.getColumnIndex(
+                        DocumentsContract.Document.COLUMN_SIZE);
+
+                while (cursor.moveToNext()) {
+                    scannedDocuments++;
+                    if (scannedDocuments > MAX_STORAGE_SCAN_DOCUMENTS) {
+                        result.limitReached = true;
+                        pending.clear();
+                        break;
+                    }
+
+                    String childId = idColumn >= 0 ? cursor.getString(idColumn) : null;
+                    String name = nameColumn >= 0 ? cursor.getString(nameColumn) : null;
+                    String mime = mimeColumn >= 0 ? cursor.getString(mimeColumn) : null;
+                    long size = sizeColumn >= 0 && !cursor.isNull(sizeColumn)
+                            ? Math.max(0L, cursor.getLong(sizeColumn)) : 0L;
+
+                    if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                        result.folders++;
+                        if (childId != null && visited.add(childId)) {
+                            Uri childUri = DocumentsContract.buildDocumentUriUsingTree(
+                                    treeUri, childId);
+                            pending.addLast(new StorageScanNode(childUri, node.depth + 1));
+                        }
+                    } else {
+                        result.files++;
+                        result.measuredBytes += size;
+                        if (size > 0L) {
+                            result.largestFiles.add(new StorageScanEntry(
+                                    name == null || name.trim().isEmpty()
+                                            ? "Unnamed file" : name, size));
+                        }
+                    }
+                }
+            } catch (Exception exception) {
+                result.inaccessibleFolders++;
+                android.util.Log.w("PAI_STORAGE",
+                        "A selected folder could not be fully inspected.", exception);
+            } finally {
+                if (cursor != null) {
+                    cursor.close();
+                }
+            }
+        }
+
+        Collections.sort(result.largestFiles,
+                (first, second) -> Long.compare(second.size, first.size));
+        if (result.largestFiles.size() > 15) {
+            result.largestFiles.subList(15, result.largestFiles.size()).clear();
+        }
+        return result;
+    }
+
+    private static class StorageScanNode {
+        final Uri documentUri;
+        final int depth;
+
+        StorageScanNode(Uri documentUri, int depth) {
+            this.documentUri = documentUri;
+            this.depth = depth;
+        }
+    }
+
+    private void showStorageScanResults(StorageScanResult result) {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+
+        StringBuilder report = new StringBuilder();
+        report.append("FILES FOUND: ").append(result.files)
+                .append("\\nFOLDERS FOUND: ").append(result.folders)
+                .append("\\nMEASURED FILE SIZE: ").append(formatStorage(result.measuredBytes))
+                .append("\\n\\nLARGEST FILES");
+
+        if (result.largestFiles.isEmpty()) {
+            report.append("\\nNo file sizes were reported by the selected folder provider.");
+        } else {
+            for (int i = 0; i < result.largestFiles.size(); i++) {
+                StorageScanEntry entry = result.largestFiles.get(i);
+                report.append("\\n").append(i + 1).append(". ")
+                        .append(entry.name).append(" — ")
+                        .append(formatStorage(entry.size));
+            }
+        }
+
+        if (result.inaccessibleFolders > 0) {
+            report.append("\\n\\nSome folders could not be read: ")
+                    .append(result.inaccessibleFolders);
+        }
+        if (result.limitReached) {
+            report.append("\\n\\nScan safety limit reached. Choose a smaller folder for a more complete report.");
+        }
+        report.append("\\n\\nThis is a report for the folder you selected, not a complete scan of the phone. P AI has not changed or deleted any files.");
+
+        new AlertDialog.Builder(this)
+                .setTitle("Folder Storage Analysis")
+                .setMessage(report.toString())
+                .setPositiveButton("Done", null)
+                .setNeutralButton("Choose another folder",
+                        (dialog, which) -> openStorageFileBrowser())
+                .show();
     }
 
     // =========================================================
