@@ -1860,12 +1860,22 @@ public class ChatActivity extends Activity {
         if (command == null) return null;
         String value = command.trim()
                 .replaceFirst("(?i)^p\\s*ai[\\s,]+", "")
-                .replaceFirst("(?i)^please\\s+", "");
+                .replaceFirst("(?i)^please\\s+", "")
+                .replaceFirst("(?i)^(can|could|would) you\\s+", "");
 
-        if (value.matches("(?i)^(call|dial)\\s*$")) return null;
-        if (!value.matches("(?i)^(call|dial)\\s+.+$")) return null;
+        // Support direct commands and natural phrases such as "give John a call".
+        if (value.matches("(?i)^(call|dial|phone|ring)\\s*$")) return null;
+        if (value.matches("(?i)^(call|dial|phone|ring)\\s+.+$")) {
+            value = value.replaceFirst("(?i)^(call|dial|phone|ring)\\s+", "").trim();
+        } else if (value.matches("(?i)^(give|make)\\s+.+\\s+(a call|a ring)$")) {
+            value = value.replaceFirst("(?i)^(give|make)\\s+", "")
+                    .replaceFirst("(?i)\\s+(a call|a ring)$", "").trim();
+        } else if (value.matches("(?i)^i want you to (call|phone|ring)\\s+.+$")) {
+            value = value.replaceFirst("(?i)^i want you to (call|phone|ring)\\s+", "").trim();
+        } else {
+            return null;
+        }
 
-        value = value.replaceFirst("(?i)^(call|dial)\\s+", "").trim();
         value = value.replaceFirst("(?i)^(my|the)\\s+", "");
         value = value.replaceFirst("(?i)\\s+(now|please)$", "").trim();
         value = value.replaceAll("[.!?,]+$", "").trim();
@@ -2003,7 +2013,18 @@ public class ChatActivity extends Activity {
         }
 
         matches.addAll(unique.values());
-        return matches;
+
+        // Prefer an exact full-name match over broad partial contact-filter results.
+        String requestedKey = normalizeContactNicknameKey(requestedName);
+        ArrayList<ContactMatch> exactMatches = new ArrayList<>();
+        if (!requestedKey.isEmpty()) {
+            for (ContactMatch match : matches) {
+                if (requestedKey.equals(normalizeContactNicknameKey(match.displayName))) {
+                    exactMatches.add(match);
+                }
+            }
+        }
+        return exactMatches.isEmpty() ? matches : exactMatches;
     }
 
     private void placeDirectCall(ContactMatch contact) {
