@@ -22,10 +22,16 @@ public class FullChargeAlarmBootReceiver extends BroadcastReceiver {
 
         Intent serviceIntent = new Intent(context, FullChargeAlarmService.class);
         serviceIntent.setAction(FullChargeAlarmService.ACTION_ENABLE);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            context.startForegroundService(serviceIntent);
-        } else {
-            context.startService(serviceIntent);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(serviceIntent);
+            } else {
+                context.startService(serviceIntent);
+            }
+        } catch (Exception exception) {
+            android.util.Log.e("PAI_CHARGE_ALARM",
+                    "Could not restore full-charge monitoring after boot or update.",
+                    exception);
         }
     }
 }
