@@ -2534,6 +2534,9 @@ public class ChatActivity extends Activity {
         HttpURLConnection connection = null;
 
         try {
+            String accessToken = AuthSessionManager.getInstance(this)
+                    .getValidAccessTokenForRequest();
+
             URL url = new URL(API_URL);
             connection = (HttpURLConnection) url.openConnection();
 
@@ -2551,6 +2554,12 @@ public class ChatActivity extends Activity {
             connection.setRequestProperty(
                     "Accept",
                     "application/json"
+            );
+
+            // The backend verifies this Supabase JWT before processing chat.
+            connection.setRequestProperty(
+                    "Authorization",
+                    "Bearer " + accessToken
             );
 
             JSONObject requestBody = new JSONObject();
