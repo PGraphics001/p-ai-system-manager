@@ -218,14 +218,13 @@ public class FullChargeAlarmService extends Service {
                 ? new Notification.Builder(this, CHANNEL_ID)
                 : new Notification.Builder(this);
 
-        return builder.setSmallIcon(android.R.drawable.ic_lock_idle_charging)
+        builder.setSmallIcon(android.R.drawable.ic_lock_idle_charging)
                 .setContentTitle("P AI — Full-Charge Monitor")
                 .setContentText(message)
                 .setContentIntent(openPending)
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setOngoing(monitorEnabled || alarmRinging)
-                .setOnlyAlertOnce(true)
-                .build();
+                .setOnlyAlertOnce(true);
 
         if (alarmRinging) {
             builder.addAction(android.R.drawable.ic_media_pause,
