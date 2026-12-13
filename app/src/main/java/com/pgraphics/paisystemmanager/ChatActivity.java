@@ -160,6 +160,7 @@ public class ChatActivity extends Activity {
     private String activeSpeechRequestId;
     private String activeSpeechFinalUtteranceId;
     private String pendingContactCallQuery;
+    private ContactMatch pendingContactCallMatch;
 
     private static final class ContactMatch {
         final long contactId;
@@ -1514,9 +1515,14 @@ public class ChatActivity extends Activity {
             boolean callsGranted = checkSelfPermission(
                     Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED;
             String query = pendingContactCallQuery;
+            ContactMatch selectedContact = pendingContactCallMatch;
             pendingContactCallQuery = null;
+            pendingContactCallMatch = null;
 
-            if (contactsGranted && callsGranted && query != null) {
+            if (contactsGranted && callsGranted && selectedContact != null) {
+                // Keep the exact contact selected before Android displayed the permission prompt.
+                placeDirectCall(selectedContact);
+            } else if (contactsGranted && callsGranted && query != null) {
                 findAndCallContact(query);
             } else {
                 updateStatus("Direct calling needs Contacts and Phone permissions.");
@@ -1890,6 +1896,7 @@ public class ChatActivity extends Activity {
 
         if (!contactsGranted || !callsGranted) {
             pendingContactCallQuery = contactName;
+            pendingContactCallMatch = null;
             ArrayList<String> permissions = new ArrayList<>();
             if (!contactsGranted) permissions.add(Manifest.permission.READ_CONTACTS);
             if (!callsGranted) permissions.add(Manifest.permission.CALL_PHONE);
@@ -2035,7 +2042,9 @@ public class ChatActivity extends Activity {
 
         if (checkSelfPermission(Manifest.permission.CALL_PHONE)
                 != PackageManager.PERMISSION_GRANTED) {
-            pendingContactCallQuery = contact.displayName;
+            // Preserve the selected contact identity and number; never repeat a name-only search.
+            pendingContactCallQuery = null;
+            pendingContactCallMatch = contact;
             requestPermissions(new String[]{Manifest.permission.CALL_PHONE},
                     CONTACT_CALL_PERMISSION_REQUEST);
             return;
