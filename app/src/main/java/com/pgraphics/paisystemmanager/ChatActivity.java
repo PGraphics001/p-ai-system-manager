@@ -1713,7 +1713,11 @@ public class ChatActivity extends Activity {
                     aliasInput.setError("Enter a nickname between 2 and 40 characters.");
                     return;
                 }
-                String key = alias.toLowerCase(Locale.ROOT);
+                String key = normalizeContactNicknameKey(alias);
+                if (key.isEmpty()) {
+                    aliasInput.setError("Enter a nickname containing letters or numbers.");
+                    return;
+                }
                 JSONArray existing = getSavedContactNicknames();
                 JSONArray updated = new JSONArray();
                 boolean duplicate = false;
@@ -1721,7 +1725,9 @@ public class ChatActivity extends Activity {
                     for (int i = 0; i < existing.length(); i++) {
                         JSONObject item = existing.optJSONObject(i);
                         if (item == null) continue;
-                        if (key.equals(item.optString("aliasKey", ""))) {
+                        String existingKey = normalizeContactNicknameKey(
+                                item.optString("alias", item.optString("aliasKey", "")));
+                        if (key.equals(existingKey)) {
                             duplicate = true;
                             break;
                         }
@@ -1778,13 +1784,31 @@ public class ChatActivity extends Activity {
         PAITheme.styleDialog(dialog, lightTheme);
     }
 
+    /**
+     * Normalises a nickname and the spoken version of it to the same local key.
+     * Leading "my" or "the" is optional, punctuation is ignored, and spacing
+     * is made consistent. This never sends contact data to the online backend.
+     */
+    private String normalizeContactNicknameKey(String value) {
+        if (value == null) return "";
+        String key = value.toLowerCase(Locale.ROOT)
+                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .trim()
+                .replaceAll("\\s+", " ");
+        key = key.replaceFirst("^(my|the)\\s+", "").trim();
+        return key;
+    }
+
     private JSONObject findSavedNickname(String requestedAlias) {
-        if (requestedAlias == null) return null;
-        String key = requestedAlias.trim().toLowerCase(Locale.ROOT);
+        String key = normalizeContactNicknameKey(requestedAlias);
+        if (key.isEmpty()) return null;
         JSONArray aliases = getSavedContactNicknames();
         for (int i = 0; i < aliases.length(); i++) {
             JSONObject item = aliases.optJSONObject(i);
-            if (item != null && key.equals(item.optString("aliasKey", ""))) return item;
+            if (item == null) continue;
+            String savedKey = normalizeContactNicknameKey(
+                    item.optString("alias", item.optString("aliasKey", "")));
+            if (key.equals(savedKey)) return item;
         }
         return null;
     }
