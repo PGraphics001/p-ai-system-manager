@@ -3134,34 +3134,198 @@ public class MainActivity extends Activity {
     }
 
     private void showStorageInformation() {
+        openAdvancedStorageManagement();
+    }
 
+    // =========================================================
+    // ADVANCED STORAGE MANAGEMENT
+    // =========================================================
+
+    private void openAdvancedStorageManagement() {
+        long total = 0L;
+        long available = 0L;
+        long used = 0L;
+        int usagePercent = -1;
+        String storageStatus = "Storage readings are unavailable.";
         try {
+            StatFs stat = new StatFs(Environment.getDataDirectory().getPath());
+            total = stat.getTotalBytes();
+            available = stat.getAvailableBytes();
+            used = Math.max(0L, total - available);
+            usagePercent = total > 0L ? (int) (used * 100L / total) : -1;
+            storageStatus = usagePercent >= 90
+                    ? "Critical space pressure — review files soon."
+                    : usagePercent >= 80
+                    ? "Storage is getting low — review large files."
+                    : "Storage space is currently available.";
+        } catch (Exception exception) {
+            android.util.Log.e("PAI_STORAGE", "Unable to read storage statistics.", exception);
+        }
 
-            StatFs stat = new StatFs(
-                    Environment.getDataDirectory().getPath()
-            );
+        long appDataBytes = 0L;
+        long appCacheBytes = 0L;
+        long appExternalBytes = 0L;
+        try {
+            appDataBytes = getDirectorySize(getDataDir());
+            appCacheBytes = getDirectorySize(getCacheDir());
+            if (getExternalFilesDir(null) != null) {
+                appExternalBytes = getDirectorySize(getExternalFilesDir(null));
+            }
+        } catch (Exception exception) {
+            android.util.Log.w("PAI_STORAGE", "Unable to calculate all P AI storage usage.", exception);
+        }
 
-            long total = stat.getTotalBytes();
+        FrameLayout root = new FrameLayout(this);
+        root.setBackground(PAITheme.createTechBackground());
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        root.addView(page, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-            long available = stat.getAvailableBytes();
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(16), dp(14), dp(16), dp(14));
+        header.setBackground(PAITheme.createTechBarBackground());
 
-            long used = total - available;
+        TextView back = createText("‹", 32, CYAN, true);
+        back.setGravity(Gravity.CENTER);
+        back.setContentDescription("Back to dashboard");
+        header.addView(back, new LinearLayout.LayoutParams(dp(42), dp(44)));
+        back.setOnClickListener(v -> returnToDashboard());
 
-            String message =
-                    "Total storage: " + formatStorage(total)
-                    + "\nUsed storage: " + formatStorage(used)
-                    + "\nAvailable storage: " + formatStorage(available);
+        LinearLayout heading = new LinearLayout(this);
+        heading.setOrientation(LinearLayout.VERTICAL);
+        heading.addView(createText("ADVANCED STORAGE", 16, WHITE, true));
+        heading.addView(createText("Space analysis and safe cleanup", 11, MUTED, false));
+        LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        headingParams.leftMargin = dp(8);
+        header.addView(heading, headingParams);
 
-            showInformationDialog(
-                    "Storage Information",
-                    message
-            );
+        TextView refresh = createText("↻", 25, CYAN, true);
+        refresh.setGravity(Gravity.CENTER);
+        refresh.setBackground(roundedBackground(PANEL_LIGHT, 12, CYAN));
+        refresh.setClickable(true);
+        refresh.setFocusable(true);
+        refresh.setOnClickListener(v -> openAdvancedStorageManagement());
+        header.addView(refresh, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        page.addView(header);
 
-        } catch (Exception e) {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(16), dp(16), dp(16), dp(26));
+        scroll.addView(content);
+        page.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
-            showMessage(
-                    "Unable to read storage information."
-            );
+        TextView intro = createText(
+                "Review internal storage, understand P AI's own storage footprint, and use Android's file and storage tools for personal files.",
+                13, WHITE, false);
+        intro.setLineSpacing(dp(3), 1.0f);
+        intro.setPadding(dp(4), dp(2), dp(4), dp(12));
+        content.addView(intro);
+
+        addDeviceManagerCard(content, "▦", "INTERNAL STORAGE",
+                "Total capacity: " + formatStorage(total)
+                        + "\nUsed space: " + formatStorage(used)
+                        + "\nAvailable space: " + formatStorage(available)
+                        + "\nUsage: " + (usagePercent >= 0 ? usagePercent + "%" : "Unavailable")
+                        + "\nStatus: " + storageStatus);
+
+        addDeviceManagerCard(content, "◈", "P AI STORAGE FOOTPRINT",
+                "P AI app data: " + formatStorage(appDataBytes)
+                        + "\nP AI temporary cache: " + formatStorage(appCacheBytes)
+                        + "\nP AI external app files: " + formatStorage(appExternalBytes)
+                        + "\nThese figures cover P AI's own accessible directories, not every app on the phone.");
+
+        TextView actionsTitle = createText("SAFE STORAGE ACTIONS", 13, CYAN, true);
+        LinearLayout.LayoutParams actionsTitleParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        actionsTitleParams.topMargin = dp(18);
+        actionsTitleParams.bottomMargin = dp(9);
+        content.addView(actionsTitle, actionsTitleParams);
+
+        addStorageActionButton(content, "OPEN ANDROID STORAGE SETTINGS",
+                "Let Android show device-wide storage categories and its recommended cleanup options.",
+                v -> openAndroidStorageSettings());
+        addStorageActionButton(content, "BROWSE FILES AND LARGE ITEMS",
+                "Open Android's file picker. You choose what to inspect; P AI does not scan or delete personal files.",
+                v -> openStorageFileBrowser());
+        addStorageActionButton(content, "CLEAR P AI TEMPORARY CACHE",
+                "Remove only P AI's temporary cache files. Chat history, account data and personal files are not targeted.",
+                v -> new AlertDialog.Builder(this)
+                        .setTitle("Clear P AI temporary cache?")
+                        .setMessage("This removes temporary files created by P AI. It does not clear other apps' caches or delete your personal documents.")
+                        .setPositiveButton("Clear cache", (dialog, which) -> {
+                            clearOwnApplicationCache();
+                            new android.os.Handler(getMainLooper()).postDelayed(
+                                    () -> openAdvancedStorageManagement(), 350L);
+                        })
+                        .setNegativeButton("Cancel", null)
+                        .show());
+
+        TextView limitation = createText(
+                "ANDROID ACCESS LIMITS\nAndroid controls device-wide app storage details and protected cleanup. P AI cannot silently clear another app's cache or delete your files. Use Android's storage settings for per-app and system cleanup.",
+                11, MUTED, false);
+        limitation.setLineSpacing(dp(3), 1.0f);
+        limitation.setPadding(dp(12), dp(12), dp(12), dp(12));
+        limitation.setBackground(roundedBackground(PANEL, 12, PANEL_LIGHT));
+        LinearLayout.LayoutParams limitationParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        limitationParams.topMargin = dp(14);
+        content.addView(limitation, limitationParams);
+
+        setContentView(root);
+    }
+
+    private void addStorageActionButton(LinearLayout parent, String title,
+                                        String description,
+                                        View.OnClickListener listener) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(13), dp(12), dp(13), dp(12));
+        card.setBackground(roundedBackground(PANEL, 12, CYAN));
+        card.setClickable(true);
+        card.setFocusable(true);
+        card.addView(createText(title, 12, CYAN, true));
+        TextView detail = createText(description, 10, MUTED, false);
+        detail.setLineSpacing(dp(2), 1.0f);
+        LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        detailParams.topMargin = dp(5);
+        card.addView(detail, detailParams);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = dp(8);
+        parent.addView(card, params);
+        card.setOnClickListener(listener);
+    }
+
+    private void openAndroidStorageSettings() {
+        try {
+            Intent intent = new Intent("android.settings.INTERNAL_STORAGE_SETTINGS");
+            if (intent.resolveActivity(getPackageManager()) == null) {
+                intent = new Intent(Settings.ACTION_SETTINGS);
+            }
+            startActivity(intent);
+        } catch (Exception exception) {
+            showMessage("Android storage settings could not be opened on this device.");
+            android.util.Log.e("PAI_STORAGE", "Unable to open storage settings.", exception);
+        }
+    }
+
+    private void openStorageFileBrowser() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            startActivity(intent);
+        } catch (Exception exception) {
+            showMessage("Android's file browser could not be opened.");
+            android.util.Log.e("PAI_STORAGE", "Unable to open file browser.", exception);
         }
     }
 
