@@ -2587,6 +2587,7 @@ public class MainActivity extends Activity {
         addDeviceManagerCard(content, "▦", "STORAGE ANALYSIS", storageDetails);
         addDeviceManagerCard(content, "▤", "MEMORY MONITOR", memoryDetails);
         addDeviceManagerCard(content, "ϟ", "BATTERY MONITOR", batteryDetails);
+        addFullChargeAlarmControls(content);
         addDeviceManagerCard(content, "⌁", "NETWORK STATUS", networkDetails);
         addDeviceManagerCard(content, "◉", "POWER & THERMAL", powerDetails);
 
@@ -2669,6 +2670,144 @@ public class MainActivity extends Activity {
         content.addView(limitation, limitationParams);
 
         setContentView(root);
+    }
+
+    // =========================================================
+    // OFFLINE FULL-CHARGE ALARM CONTROLS
+    // =========================================================
+
+    private void addFullChargeAlarmControls(LinearLayout content) {
+        android.content.SharedPreferences prefs = getSharedPreferences(
+                "pai_full_charge_alarm", MODE_PRIVATE);
+        boolean enabled = prefs.getBoolean("enabled", false);
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(14), dp(14), dp(14), dp(14));
+        panel.setBackground(roundedBackground(PANEL, 14, CYAN));
+
+        TextView title = createText("OFFLINE FULL-CHARGE ALARM", 13, CYAN, true);
+        panel.addView(title);
+
+        TextView description = createText(
+                "P AI monitors charging locally and sounds an alarm when Android reports that the battery is fully charged. Internet is not required.",
+                11, WHITE, false);
+        description.setLineSpacing(dp(3), 1.0f);
+        LinearLayout.LayoutParams descriptionParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        descriptionParams.topMargin = dp(7);
+        panel.addView(description, descriptionParams);
+
+        TextView status = createText(
+                enabled ? "STATUS: MONITORING ENABLED" : "STATUS: MONITORING DISABLED",
+                11, enabled ? GREEN : MUTED, true);
+        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        statusParams.topMargin = dp(10);
+        panel.addView(status, statusParams);
+
+        TextView toggle = createText(
+                enabled ? "DISABLE MONITORING" : "ENABLE FULL-CHARGE ALARM",
+                12, WHITE, true);
+        toggle.setGravity(Gravity.CENTER);
+        toggle.setPadding(dp(12), dp(13), dp(12), dp(13));
+        toggle.setBackground(roundedBackground(PANEL_LIGHT, 10, CYAN));
+        toggle.setClickable(true);
+        toggle.setFocusable(true);
+        LinearLayout.LayoutParams toggleParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        toggleParams.topMargin = dp(11);
+        panel.addView(toggle, toggleParams);
+
+        toggle.setOnClickListener(v -> {
+            boolean currentlyEnabled = getSharedPreferences(
+                    "pai_full_charge_alarm", MODE_PRIVATE)
+                    .getBoolean("enabled", false);
+            String action = currentlyEnabled
+                    ? FullChargeAlarmService.ACTION_DISABLE
+                    : FullChargeAlarmService.ACTION_ENABLE;
+            startFullChargeAlarmService(action);
+            boolean newState = !currentlyEnabled;
+            status.setText(newState
+                    ? "STATUS: MONITORING ENABLED — RUNNING OFFLINE"
+                    : "STATUS: MONITORING DISABLED");
+            status.setTextColor(newState ? GREEN : MUTED);
+            toggle.setText(newState
+                    ? "DISABLE MONITORING" : "ENABLE FULL-CHARGE ALARM");
+            Toast.makeText(this, newState
+                    ? "P AI full-charge monitoring enabled."
+                    : "P AI full-charge monitoring disabled.",
+                    Toast.LENGTH_SHORT).show();
+        });
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams actionsParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        actionsParams.topMargin = dp(9);
+        panel.addView(actions, actionsParams);
+
+        TextView test = createText("TEST ALARM", 11, CYAN, true);
+        test.setGravity(Gravity.CENTER);
+        test.setPadding(dp(8), dp(12), dp(8), dp(12));
+        test.setBackground(roundedBackground(PANEL, 9, PANEL_LIGHT));
+        test.setClickable(true);
+        test.setFocusable(true);
+        actions.addView(test, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        test.setOnClickListener(v -> {
+            startFullChargeAlarmService(FullChargeAlarmService.ACTION_TEST);
+            Toast.makeText(this, "Testing the offline alarm sound.", Toast.LENGTH_SHORT).show();
+        });
+
+        TextView stop = createText("STOP ALARM", 11, WHITE, true);
+        stop.setGravity(Gravity.CENTER);
+        stop.setPadding(dp(8), dp(12), dp(8), dp(12));
+        stop.setBackground(roundedBackground(PANEL_LIGHT, 9, CYAN));
+        stop.setClickable(true);
+        stop.setFocusable(true);
+        LinearLayout.LayoutParams stopParams = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        stopParams.leftMargin = dp(8);
+        actions.addView(stop, stopParams);
+        stop.setOnClickListener(v ->
+                startFullChargeAlarmService(FullChargeAlarmService.ACTION_DISMISS));
+
+        TextView note = createText(
+                "The alarm rings once per charging session and resets when the charger is unplugged. Keep P AI's background activity allowed on your phone for the most reliable monitoring.",
+                10, MUTED, false);
+        note.setLineSpacing(dp(2), 1.0f);
+        LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        noteParams.topMargin = dp(10);
+        panel.addView(note, noteParams);
+
+        LinearLayout.LayoutParams panelParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        panelParams.topMargin = dp(10);
+        panelParams.bottomMargin = dp(8);
+        content.addView(panel, panelParams);
+    }
+
+    private void startFullChargeAlarmService(String action) {
+        Intent serviceIntent = new Intent(this, FullChargeAlarmService.class);
+        serviceIntent.setAction(action);
+        try {
+            if (FullChargeAlarmService.ACTION_DISABLE.equals(action)
+                    || FullChargeAlarmService.ACTION_DISMISS.equals(action)) {
+                startService(serviceIntent);
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(serviceIntent);
+            } else {
+                startService(serviceIntent);
+            }
+        } catch (Exception exception) {
+            Toast.makeText(this,
+                    "Unable to start battery monitoring. Check P AI background permissions.",
+                    Toast.LENGTH_LONG).show();
+            android.util.Log.e("PAI_CHARGE_ALARM",
+                    "Could not start full-charge alarm service.", exception);
+        }
     }
 
     // =========================================================
