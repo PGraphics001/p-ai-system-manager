@@ -7,6 +7,8 @@ import android.content.Context;
 import android.content.ClipboardManager;
 import android.content.ClipData;
 import android.content.Intent;
+import android.net.Uri;
+import android.provider.ContactsContract;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.content.pm.PackageManager;
@@ -78,6 +80,7 @@ public class ChatActivity extends Activity {
 
     private static final int AUDIO_PERMISSION_REQUEST = 1001;
     private static final int SPEECH_REQUEST = 1002;
+    private static final int CONTACT_CALL_PERMISSION_REQUEST = 1003;
 
     private static final int CONNECT_TIMEOUT_MS = 20000;
     private static final int READ_TIMEOUT_MS = 45000;
@@ -152,6 +155,26 @@ public class ChatActivity extends Activity {
     private Button activeSpeechButton;
     private String activeSpeechRequestId;
     private String activeSpeechFinalUtteranceId;
+    private String pendingContactCallQuery;
+
+    private static final class ContactMatch {
+        final long contactId;
+        final String displayName;
+        final String phoneNumber;
+
+        ContactMatch(long contactId, String displayName, String phoneNumber) {
+            this.contactId = contactId;
+            this.displayName = displayName == null ? "Unknown contact" : displayName;
+            this.phoneNumber = phoneNumber == null ? "" : phoneNumber;
+        }
+
+        String getChooserLabel() {
+            String digits = phoneNumber.replaceAll("\\D", "");
+            String suffix = digits.length() > 4
+                    ? digits.substring(digits.length() - 4) : digits;
+            return displayName + "  •  ending " + suffix;
+        }
+    }
 
     private void applyThemeColors() {
         boolean systemDark = (getResources().getConfiguration().uiMode
@@ -1468,6 +1491,23 @@ public class ChatActivity extends Activity {
                 grantResults
         );
 
+        if (requestCode == CONTACT_CALL_PERMISSION_REQUEST) {
+            boolean contactsGranted = checkSelfPermission(
+                    Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
+            boolean callsGranted = checkSelfPermission(
+                    Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED;
+            String query = pendingContactCallQuery;
+            pendingContactCallQuery = null;
+
+            if (contactsGranted && callsGranted && query != null) {
+                findAndCallContact(query);
+            } else {
+                updateStatus("Direct calling needs Contacts and Phone permissions.");
+                showMessage("P AI needs permission to read the selected contact and place the call. You can enable both in Android App permissions.");
+            }
+            return;
+        }
+
         if (requestCode == AUDIO_PERMISSION_REQUEST) {
             if (grantResults.length > 0
                     && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
@@ -1511,6 +1551,190 @@ public class ChatActivity extends Activity {
 
                 sendMessage();
             }
+        }
+    }
+
+
+    // ---------------------------------------------------------------------
+    // Smart Contacts and direct calling
+    // ---------------------------------------------------------------------
+
+    /**
+     * Recognises explicit local call commands. These are handled on-device
+     * and are never sent to the P AI online chat endpoint.
+     */
+    private String extractCallContactName(String command) {
+        if (command == null) return null;
+        String value = command.trim()
+                .replaceFirst("(?i)^p\\s*ai[\\s,]+", "")
+                .replaceFirst("(?i)^please\\s+", "");
+
+        if (value.matches("(?i)^(call|dial)\\s*$")) return null;
+        if (!value.matches("(?i)^(call|dial)\\s+.+$")) return null;
+
+        value = value.replaceFirst("(?i)^(call|dial)\\s+", "").trim();
+        value = value.replaceFirst("(?i)^(my|the)\\s+", "");
+        value = value.replaceFirst("(?i)\\s+(now|please)$", "").trim();
+        value = value.replaceAll("[.!?,]+$", "").trim();
+        return value.isEmpty() ? null : value;
+    }
+
+    private void beginDirectContactCall(String contactName) {
+        boolean contactsGranted = checkSelfPermission(
+                Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
+        boolean callsGranted = checkSelfPermission(
+                Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED;
+
+        if (!contactsGranted || !callsGranted) {
+            pendingContactCallQuery = contactName;
+            ArrayList<String> permissions = new ArrayList<>();
+            if (!contactsGranted) permissions.add(Manifest.permission.READ_CONTACTS);
+            if (!callsGranted) permissions.add(Manifest.permission.CALL_PHONE);
+            requestPermissions(permissions.toArray(new String[0]),
+                    CONTACT_CALL_PERMISSION_REQUEST);
+            updateStatus("Waiting for contact and calling permissions.");
+            return;
+        }
+
+        findAndCallContact(contactName);
+    }
+
+    private void findAndCallContact(String contactName) {
+        updateStatus("Finding " + contactName + " in your contacts...");
+        new Thread(() -> {
+            ArrayList<ContactMatch> matches = queryPhoneContacts(contactName);
+            runOnUiThread(() -> {
+                if (isActivityDestroyed || isFinishing()) return;
+
+                if (matches.isEmpty()) {
+                    updateStatus("No matching contact was found.");
+                    addChatMessage("P AI", "I couldn't find a saved phone contact matching "
+                            + contactName + ". Check the contact name or save it in your phone first.");
+                    return;
+                }
+
+                if (matches.size() == 1) {
+                    placeDirectCall(matches.get(0));
+                    return;
+                }
+
+                String[] labels = new String[matches.size()];
+                for (int i = 0; i < matches.size(); i++) {
+                    labels[i] = matches.get(i).getChooserLabel();
+                }
+
+                AlertDialog chooser = new AlertDialog.Builder(this)
+                        .setTitle("Which contact should I call?")
+                        .setItems(labels, (dialog, which) -> {
+                            if (which >= 0 && which < matches.size()) {
+                                placeDirectCall(matches.get(which));
+                            }
+                        })
+                        .setNegativeButton("Cancel", (dialog, which) -> {
+                            updateStatus("Call cancelled.");
+                            addChatMessage("P AI", "Okay, I cancelled the call.");
+                        })
+                        .create();
+                chooser.show();
+                PAITheme.styleDialog(chooser, false);
+                updateStatus("More than one contact matched. Choose the correct person.");
+            });
+        }, "PAI-Contact-Search").start();
+    }
+
+    private ArrayList<ContactMatch> queryPhoneContacts(String requestedName) {
+        ArrayList<ContactMatch> matches = new ArrayList<>();
+        java.util.LinkedHashMap<String, ContactMatch> unique =
+                new java.util.LinkedHashMap<>();
+        ArrayList<String> searchTerms = new ArrayList<>();
+        String normalized = requestedName.trim();
+        searchTerms.add(normalized);
+
+        String lower = normalized.toLowerCase(Locale.ROOT);
+        if ("big bro".equals(lower) || "big brother".equals(lower)) {
+            searchTerms.add("big bro".equals(lower) ? "big brother" : "big bro");
+        }
+
+        String[] projection = {
+                ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER
+        };
+
+        for (String term : searchTerms) {
+            Uri filterUri = Uri.withAppendedPath(
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI,
+                    Uri.encode(term));
+            try (android.database.Cursor cursor = getContentResolver().query(
+                    filterUri, projection, null, null,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE NOCASE ASC")) {
+                if (cursor == null) continue;
+                int idIndex = cursor.getColumnIndex(
+                        ContactsContract.CommonDataKinds.Phone.CONTACT_ID);
+                int nameIndex = cursor.getColumnIndex(
+                        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME);
+                int numberIndex = cursor.getColumnIndex(
+                        ContactsContract.CommonDataKinds.Phone.NUMBER);
+
+                while (cursor.moveToNext()) {
+                    if (idIndex < 0 || nameIndex < 0 || numberIndex < 0) continue;
+                    long id = cursor.getLong(idIndex);
+                    String name = cursor.getString(nameIndex);
+                    String number = cursor.getString(numberIndex);
+                    if (number == null || number.trim().isEmpty()) continue;
+
+                    String key = id + "|" + number.replaceAll("\\s+", "");
+                    if (!unique.containsKey(key)) {
+                        unique.put(key, new ContactMatch(id, name, number));
+                    }
+                }
+            } catch (SecurityException exception) {
+                android.util.Log.e("PAI_CONTACTS",
+                        "Contacts permission was not available during lookup.", exception);
+                break;
+            } catch (Exception exception) {
+                android.util.Log.e("PAI_CONTACTS",
+                        "Contact lookup failed for a search term.", exception);
+            }
+        }
+
+        matches.addAll(unique.values());
+        return matches;
+    }
+
+    private void placeDirectCall(ContactMatch contact) {
+        if (contact == null || contact.phoneNumber.trim().isEmpty()) {
+            showMessage("This contact does not have a usable phone number.");
+            return;
+        }
+
+        if (checkSelfPermission(Manifest.permission.CALL_PHONE)
+                != PackageManager.PERMISSION_GRANTED) {
+            pendingContactCallQuery = contact.displayName;
+            requestPermissions(new String[]{Manifest.permission.CALL_PHONE},
+                    CONTACT_CALL_PERMISSION_REQUEST);
+            return;
+        }
+
+        try {
+            Intent callIntent = new Intent(Intent.ACTION_CALL);
+            callIntent.setData(Uri.fromParts("tel", contact.phoneNumber, null));
+            if (callIntent.resolveActivity(getPackageManager()) == null) {
+                showMessage("No phone app is available to place this call.");
+                return;
+            }
+
+            updateStatus("Calling " + contact.displayName + "...");
+            addChatMessage("P AI", "Calling " + contact.displayName + " now.");
+            startActivity(callIntent);
+        } catch (SecurityException exception) {
+            updateStatus("Phone permission was denied.");
+            showMessage("Android did not grant P AI permission to place the call.");
+            android.util.Log.e("PAI_CALL", "Direct call permission was denied.", exception);
+        } catch (Exception exception) {
+            updateStatus("Unable to start the phone call.");
+            showMessage("P AI could not start this call. Check your phone app and permissions.");
+            android.util.Log.e("PAI_CALL", "Direct call could not be started.", exception);
         }
     }
 
@@ -1611,6 +1835,16 @@ public class ChatActivity extends Activity {
         }
 
         hideKeyboard();
+
+        // Handle local direct-call commands before any message reaches the AI backend.
+        // Contact names and phone numbers remain on this device.
+        String contactQuery = extractCallContactName(question);
+        if (contactQuery != null) {
+            messageInput.setText("");
+            addChatMessage("You", question);
+            beginDirectContactCall(contactQuery);
+            return;
+        }
 
         // Handle supported local app-launch commands without using data.
         if (question.toLowerCase(Locale.ROOT).startsWith("open ")) {
