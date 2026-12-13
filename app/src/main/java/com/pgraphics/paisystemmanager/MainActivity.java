@@ -3194,14 +3194,32 @@ public class MainActivity extends Activity {
             android.util.Log.e("PAI_STORAGE", "Unable to read storage statistics.", exception);
         }
 
+        // Measure separate directory groups so cache is never counted twice.
+        // These are estimates of accessible P AI directories, not Android's full app-size figure.
         long appDataBytes = 0L;
         long appCacheBytes = 0L;
         long appExternalBytes = 0L;
         try {
-            appDataBytes = getDirectorySize(getDataDir());
-            appCacheBytes = getDirectorySize(getCacheDir());
-            if (getExternalFilesDir(null) != null) {
-                appExternalBytes = getDirectorySize(getExternalFilesDir(null));
+            appDataBytes += getDirectorySize(getFilesDir());
+            appDataBytes += getDirectorySize(getNoBackupFilesDir());
+            java.io.File dataDirectory = getDataDir();
+            appDataBytes += getDirectorySize(new java.io.File(dataDirectory, "databases"));
+            appDataBytes += getDirectorySize(new java.io.File(dataDirectory, "shared_prefs"));
+
+            appCacheBytes += getDirectorySize(getCacheDir());
+            appCacheBytes += getDirectorySize(getCodeCacheDir());
+            java.io.File[] externalCacheDirectories = getExternalCacheDirs();
+            if (externalCacheDirectories != null) {
+                for (java.io.File directory : externalCacheDirectories) {
+                    appCacheBytes += getDirectorySize(directory);
+                }
+            }
+
+            java.io.File[] externalFileDirectories = getExternalFilesDirs(null);
+            if (externalFileDirectories != null) {
+                for (java.io.File directory : externalFileDirectories) {
+                    appExternalBytes += getDirectorySize(directory);
+                }
             }
         } catch (Exception exception) {
             android.util.Log.w("PAI_STORAGE", "Unable to calculate all P AI storage usage.", exception);
@@ -3268,10 +3286,10 @@ public class MainActivity extends Activity {
                         + "\nStatus: " + storageStatus);
 
         addDeviceManagerCard(content, "◈", "P AI STORAGE FOOTPRINT",
-                "P AI app data: " + formatStorage(appDataBytes)
-                        + "\nP AI temporary cache: " + formatStorage(appCacheBytes)
-                        + "\nP AI external app files: " + formatStorage(appExternalBytes)
-                        + "\nThese figures cover P AI's own accessible directories, not every app on the phone.");
+                "Private app files (excluding cache): " + formatStorage(appDataBytes)
+                        + "\nTemporary cache (internal + external): " + formatStorage(appCacheBytes)
+                        + "\nExternal app files: " + formatStorage(appExternalBytes)
+                        + "\nThese are separate measured directory groups; cache is not included in private app files. Some Android-managed data may not be included. External app files are separate from internal private files.");
 
         TextView actionsTitle = createText("SAFE STORAGE ACTIONS", 13, CYAN, true);
         LinearLayout.LayoutParams actionsTitleParams = new LinearLayout.LayoutParams(
