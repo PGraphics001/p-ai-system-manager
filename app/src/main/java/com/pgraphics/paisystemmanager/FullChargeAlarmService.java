@@ -59,7 +59,9 @@ public class FullChargeAlarmService extends Service {
             // Prefer Android's explicit plug source. A CHARGING status is a
             // safe fallback for devices that briefly report an unknown plug source.
             currentlyPlugged = plugged != 0
-                    || status == android.os.BatteryManager.BATTERY_STATUS_CHARGING;
+                    || status == android.os.BatteryManager.BATTERY_STATUS_CHARGING
+                    || (status == android.os.BatteryManager.BATTERY_STATUS_FULL
+                    && fullChargeAlreadyAlerted);
 
             if (!currentlyPlugged) {
                 fullChargeAlreadyAlerted = false;
