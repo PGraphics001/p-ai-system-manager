@@ -2382,6 +2382,45 @@ public class MainActivity extends Activity {
                 ? "CONNECTED — Android reports an active network. This does not guarantee every website or service is reachable."
                 : "NETWORK — No active connection detected. Connect when online services are required.");
 
+
+        // Build recommendations only from readings that are actually available.
+        // Critical actions are added first, followed by attention items.
+        java.util.ArrayList<String> actionPlan = new java.util.ArrayList<>();
+        if (batteryCritical) {
+            actionPlan.add("CRITICAL — Stop demanding activity and let the phone cool naturally. If Android continues reporting a serious battery condition, stop using the device and seek qualified service.");
+        }
+        if (thermalStatus >= android.os.PowerManager.THERMAL_STATUS_SEVERE) {
+            actionPlan.add("CRITICAL — Pause demanding tasks and allow the phone to cool naturally in a shaded, ventilated place. Do not use water or a refrigerator.");
+        }
+        if (storagePercent >= 90) {
+            actionPlan.add("HIGH PRIORITY — Storage is nearly full. Review large videos, downloads and duplicate files; back up anything important before deleting it.");
+        } else if (storagePercent >= 80) {
+            actionPlan.add("ATTENTION — Review storage and remove files you no longer need before installing large apps or downloading more content.");
+        }
+        if (lowMemory || ramPercent >= 90) {
+            actionPlan.add("ATTENTION — Android reports memory pressure. Save your work and close apps you are not using if the phone feels slow. P AI will not force-stop apps.");
+        }
+        if (batteryAvailable && !batteryCritical && batteryPercent >= 0
+                && batteryPercent <= 15 && !batteryCharging) {
+            actionPlan.add("ATTENTION — Battery charge is low. Connect a suitable charger soon, especially if you need to keep using the phone.");
+        } else if (batteryAvailable && !batteryCritical
+                && (batteryTemperature >= 450
+                || batteryHealth == BatteryManager.BATTERY_HEALTH_OVERHEAT)) {
+            actionPlan.add("ATTENTION — Battery temperature or reported condition is elevated. Reduce demanding activity and let the phone cool naturally.");
+        }
+        if (thermalStatus >= android.os.PowerManager.THERMAL_STATUS_MODERATE
+                && thermalStatus < android.os.PowerManager.THERMAL_STATUS_SEVERE) {
+            actionPlan.add("ATTENTION — Device temperature is elevated. Reduce demanding activity and monitor the phone until Android reports a lower thermal status.");
+        }
+        if (actionPlan.isEmpty() && assessedChecks > 0) {
+            actionPlan.add("GOOD — No action is needed based on the readings currently available. Refresh the dashboard later or if the phone's behaviour changes.");
+        } else if (assessedChecks == 0) {
+            actionPlan.add("NOT ASSESSED — There are not enough supported readings to recommend a maintenance action. Check the live readings section or refresh later.");
+        }
+        if (assessedChecks < 4 && assessedChecks > 0) {
+            actionPlan.add("INFO — Some device readings are unavailable. Recommendations above use only the checks P AI could assess; unavailable checks are not treated as failures.");
+        }
+
         int maintenanceScore = assessedChecks > 0 ? passedChecks * 100 / assessedChecks : -1;
         String priorityLabel = criticalIssues > 0 ? "CRITICAL"
                 : issueCount > 0 ? "ATTENTION"
@@ -2444,6 +2483,36 @@ public class MainActivity extends Activity {
         healthSubtitleParams.topMargin = dp(6);
         healthPanel.addView(healthSubtitle, healthSubtitleParams);
         content.addView(healthPanel);
+
+        LinearLayout actionPanel = new LinearLayout(this);
+        actionPanel.setOrientation(LinearLayout.VERTICAL);
+        actionPanel.setPadding(dp(16), dp(15), dp(16), dp(15));
+        int actionAccent = criticalIssues > 0 ? Color.rgb(255, 105, 105)
+                : issueCount > 0 ? Color.rgb(255, 190, 95) : CYAN;
+        actionPanel.setBackground(roundedBackground(PANEL_LIGHT, 16, actionAccent));
+        actionPanel.addView(createText("RECOMMENDED ACTION PLAN", 13, CYAN, true));
+        TextView actionIntro = createText(
+                "Prioritised steps based on the device readings above.",
+                11, MUTED, false);
+        LinearLayout.LayoutParams actionIntroParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        actionIntroParams.topMargin = dp(5);
+        actionPanel.addView(actionIntro, actionIntroParams);
+
+        for (String action : actionPlan) {
+            TextView actionText = createText(action, 12, WHITE, false);
+            actionText.setLineSpacing(dp(3), 1.0f);
+            actionText.setPadding(dp(11), dp(10), dp(11), dp(10));
+            actionText.setBackground(roundedBackground(PANEL, 11, PANEL_LIGHT));
+            LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            actionParams.topMargin = dp(8);
+            actionPanel.addView(actionText, actionParams);
+        }
+        LinearLayout.LayoutParams actionPanelParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        actionPanelParams.topMargin = dp(12);
+        content.addView(actionPanel, actionPanelParams);
 
         TextView readingsTitle = createText("LIVE DEVICE READINGS", 13, CYAN, true);
         LinearLayout.LayoutParams sectionParams = new LinearLayout.LayoutParams(
