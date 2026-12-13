@@ -82,6 +82,7 @@ public class ChatActivity extends Activity {
     private static final int SPEECH_REQUEST = 1002;
     private static final int CONTACT_CALL_PERMISSION_REQUEST = 1003;
     private static final int CONTACT_NICKNAME_PICKER_REQUEST = 1004;
+    private static final int NICKNAME_CONTACT_PERMISSION_REQUEST = 1005;
     private static final String CONTACT_NICKNAMES_PREFS = "pai_contact_nicknames";
     private static final String CONTACT_NICKNAMES_KEY = "aliases";
 
@@ -1497,6 +1498,16 @@ public class ChatActivity extends Activity {
                 grantResults
         );
 
+        if (requestCode == NICKNAME_CONTACT_PERMISSION_REQUEST) {
+            if (checkSelfPermission(Manifest.permission.READ_CONTACTS)
+                    == PackageManager.PERMISSION_GRANTED) {
+                startContactNicknamePicker();
+            } else {
+                showMessage("Contacts permission is needed to choose a person for a nickname.");
+            }
+            return;
+        }
+
         if (requestCode == CONTACT_CALL_PERMISSION_REQUEST) {
             boolean contactsGranted = checkSelfPermission(
                     Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
@@ -1621,8 +1632,7 @@ public class ChatActivity extends Activity {
         if (checkSelfPermission(Manifest.permission.READ_CONTACTS)
                 != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},
-                    CONTACT_CALL_PERMISSION_REQUEST);
-            showMessage("Allow Contacts access, then open Contact Nicknames again to add one.");
+                    NICKNAME_CONTACT_PERMISSION_REQUEST);
             return;
         }
         try {
