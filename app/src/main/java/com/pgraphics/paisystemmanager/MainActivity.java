@@ -174,6 +174,8 @@ public class MainActivity extends Activity {
 
         buildDeviceOverview();
 
+        buildMaintenanceShortcutCard();
+
         buildFeatureSection();
 
         buildRecentActivitySection();
@@ -697,6 +699,101 @@ public class MainActivity extends Activity {
         });
 
         return card;
+    }
+
+    // =========================================================
+    // MAINTENANCE DASHBOARD SHORTCUT
+    // =========================================================
+
+    private void buildMaintenanceShortcutCard() {
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(15), dp(15), dp(15), dp(15));
+        card.setBackground(roundedBackground(PANEL_LIGHT, 16, CYAN));
+        card.setClickable(true);
+        card.setFocusable(true);
+
+        LinearLayout.LayoutParams cardParams =
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                );
+        cardParams.topMargin = dp(18);
+
+        card.addView(
+                createIconTile("⚙", CYAN, 44),
+                new LinearLayout.LayoutParams(dp(44), dp(44))
+        );
+
+        LinearLayout details = new LinearLayout(this);
+        details.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout.LayoutParams detailsParams =
+                new LinearLayout.LayoutParams(
+                        0,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        1
+                );
+        detailsParams.leftMargin = dp(13);
+
+        TextView title = createText(
+                "MAINTENANCE CENTER",
+                14,
+                WHITE,
+                true
+        );
+        details.addView(title);
+
+        TextView description = createText(
+                "Device health, smart diagnostics and safe maintenance",
+                11,
+                MUTED,
+                false
+        );
+        description.setMaxLines(2);
+
+        LinearLayout.LayoutParams descriptionParams =
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                );
+        descriptionParams.topMargin = dp(5);
+        details.addView(description, descriptionParams);
+
+        TextView actionLabel = createText(
+                "OPEN MAINTENANCE DASHBOARD",
+                9,
+                CYAN,
+                true
+        );
+
+        LinearLayout.LayoutParams actionParams =
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                );
+        actionParams.topMargin = dp(8);
+        details.addView(actionLabel, actionParams);
+
+        card.addView(details, detailsParams);
+
+        TextView arrow = createText(
+                "›",
+                30,
+                CYAN,
+                true
+        );
+        arrow.setGravity(Gravity.CENTER);
+        card.addView(
+                arrow,
+                new LinearLayout.LayoutParams(dp(25), dp(48))
+        );
+
+        card.setOnClickListener(v -> openTools());
+
+        contentContainer.addView(card, cardParams);
     }
 
     // =========================================================
