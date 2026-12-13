@@ -81,6 +81,9 @@ public class ChatActivity extends Activity {
     private static final int AUDIO_PERMISSION_REQUEST = 1001;
     private static final int SPEECH_REQUEST = 1002;
     private static final int CONTACT_CALL_PERMISSION_REQUEST = 1003;
+    private static final int CONTACT_NICKNAME_PICKER_REQUEST = 1004;
+    private static final String CONTACT_NICKNAMES_PREFS = "pai_contact_nicknames";
+    private static final String CONTACT_NICKNAMES_KEY = "aliases";
 
     private static final int CONNECT_TIMEOUT_MS = 20000;
     private static final int READ_TIMEOUT_MS = 45000;
@@ -315,9 +318,11 @@ public class ChatActivity extends Activity {
         dividerParams.setMargins(0, dp(10), 0, dp(8));
         panel.addView(divider, dividerParams);
 
+        Button nicknames = createDrawerButton("♧   Contact Nicknames");
         Button settings = createDrawerButton("⚙   Settings");
         Button theme = createDrawerButton("◐   Theme");
         Button logout = createDrawerButton("↪   Log Out");
+        panel.addView(nicknames);
         panel.addView(settings);
         panel.addView(theme);
         panel.addView(logout);
@@ -337,6 +342,7 @@ public class ChatActivity extends Activity {
         });
         newChat.setOnClickListener(v -> { drawer.dismiss(); createNewConversation(); });
         searchChats.setOnClickListener(v -> { drawer.dismiss(); showSearchChatsDialog(); });
+        nicknames.setOnClickListener(v -> { drawer.dismiss(); showContactNicknamesDialog(); });
         settings.setOnClickListener(v -> { drawer.dismiss(); showSettingsDialog(); });
         theme.setOnClickListener(v -> { drawer.dismiss(); showThemeDialog(); });
         logout.setOnClickListener(v -> {
@@ -1530,6 +1536,13 @@ public class ChatActivity extends Activity {
     ) {
         super.onActivityResult(requestCode, resultCode, data);
 
+        if (requestCode == CONTACT_NICKNAME_PICKER_REQUEST) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                saveNicknameForPickedContact(data.getData());
+            }
+            return;
+        }
+
         if (requestCode == SPEECH_REQUEST
                 && resultCode == RESULT_OK
                 && data != null) {
@@ -1554,6 +1567,252 @@ public class ChatActivity extends Activity {
         }
     }
 
+
+    // ---------------------------------------------------------------------
+    // Personal contact nicknames (stored only on this device)
+    // ---------------------------------------------------------------------
+
+    private void showContactNicknamesDialog() {
+        JSONArray aliases = getSavedContactNicknames();
+        ArrayList<String> labels = new ArrayList<>();
+        ArrayList<String> keys = new ArrayList<>();
+        for (int i = 0; i < aliases.length(); i++) {
+            JSONObject item = aliases.optJSONObject(i);
+            if (item == null) continue;
+            String alias = item.optString("alias", "");
+            String name = item.optString("displayName", "Unknown contact");
+            if (alias.isEmpty()) continue;
+            labels.add(alias + "  →  " + name);
+            keys.add(alias);
+        }
+
+        ArrayList<String> options = new ArrayList<>();
+        options.add("＋  Add a nickname");
+        options.addAll(labels);
+        if (options.size() == 1) options.add("No saved nicknames yet");
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("PERSONAL CONTACT NICKNAMES")
+                .setItems(options.toArray(new String[0]), (d, which) -> {
+                    if (which == 0) {
+                        startContactNicknamePicker();
+                    } else if (which - 1 < keys.size()) {
+                        confirmRemoveContactNickname(keys.get(which - 1));
+                    }
+                })
+                .setNegativeButton("CLOSE", null)
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, lightTheme);
+    }
+
+    private JSONArray getSavedContactNicknames() {
+        String raw = getSharedPreferences(CONTACT_NICKNAMES_PREFS, MODE_PRIVATE)
+                .getString(CONTACT_NICKNAMES_KEY, "[]");
+        try {
+            return new JSONArray(raw);
+        } catch (JSONException exception) {
+            android.util.Log.e("PAI_CONTACTS", "Saved nickname data was invalid.", exception);
+            return new JSONArray();
+        }
+    }
+
+    private void startContactNicknamePicker() {
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},
+                    CONTACT_CALL_PERMISSION_REQUEST);
+            showMessage("Allow Contacts access, then open Contact Nicknames again to add one.");
+            return;
+        }
+        try {
+            Intent picker = new Intent(Intent.ACTION_PICK,
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI);
+            startActivityForResult(picker, CONTACT_NICKNAME_PICKER_REQUEST);
+        } catch (Exception exception) {
+            showMessage("Android could not open the phone contact picker.");
+        }
+    }
+
+    private void saveNicknameForPickedContact(Uri contactUri) {
+        if (contactUri == null) return;
+        String[] projection = {
+                ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER
+        };
+        try (android.database.Cursor cursor = getContentResolver().query(
+                contactUri, projection, null, null, null)) {
+            if (cursor == null || !cursor.moveToFirst()) {
+                showMessage("P AI could not read the selected phone contact.");
+                return;
+            }
+            int idIndex = cursor.getColumnIndex(
+                    ContactsContract.CommonDataKinds.Phone.CONTACT_ID);
+            int nameIndex = cursor.getColumnIndex(
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME);
+            int numberIndex = cursor.getColumnIndex(
+                    ContactsContract.CommonDataKinds.Phone.NUMBER);
+            if (idIndex < 0 || nameIndex < 0 || numberIndex < 0) {
+                showMessage("Android did not provide the selected contact's phone details.");
+                return;
+            }
+            long contactId = cursor.getLong(idIndex);
+            String displayName = cursor.getString(nameIndex);
+            String phoneNumber = cursor.getString(numberIndex);
+            if (contactId <= 0 || phoneNumber == null || phoneNumber.trim().isEmpty()) {
+                showMessage("Choose a contact that has a saved phone number.");
+                return;
+            }
+            promptForContactNickname(contactId, displayName, phoneNumber);
+        } catch (SecurityException exception) {
+            showMessage("P AI needs Contacts permission to save this nickname.");
+        } catch (Exception exception) {
+            android.util.Log.e("PAI_CONTACTS", "Could not read selected contact.", exception);
+            showMessage("P AI could not read that contact. Please try again.");
+        }
+    }
+
+    private void promptForContactNickname(long contactId, String displayName, String phoneNumber) {
+        EditText aliasInput = new EditText(this);
+        aliasInput.setSingleLine(true);
+        aliasInput.setHint("For example: Big Bro");
+        aliasInput.setTextSize(16);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(18), dp(8), dp(18), dp(4));
+        TextView selected = new TextView(this);
+        selected.setText("Selected contact: " + displayName + "\n" + phoneNumber);
+        selected.setTextColor(secondaryTextColor);
+        content.addView(selected);
+        content.addView(aliasInput);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("SAVE A PERSONAL NICKNAME")
+                .setMessage("P AI will remember this nickname only on this phone.")
+                .setView(content)
+                .setPositiveButton("SAVE", null)
+                .setNegativeButton("CANCEL", null)
+                .create();
+        dialog.setOnShowListener(d -> {
+            PAITheme.styleDialog(dialog, lightTheme);
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                String alias = aliasInput.getText().toString().trim();
+                if (alias.length() < 2 || alias.length() > 40
+                        || alias.matches("(?i)^(call|dial|please|p ai)$")) {
+                    aliasInput.setError("Enter a nickname between 2 and 40 characters.");
+                    return;
+                }
+                String key = alias.toLowerCase(Locale.ROOT);
+                JSONArray existing = getSavedContactNicknames();
+                JSONArray updated = new JSONArray();
+                boolean duplicate = false;
+                try {
+                    for (int i = 0; i < existing.length(); i++) {
+                        JSONObject item = existing.optJSONObject(i);
+                        if (item == null) continue;
+                        if (key.equals(item.optString("aliasKey", ""))) {
+                            duplicate = true;
+                            break;
+                        }
+                        updated.put(item);
+                    }
+                    if (duplicate) {
+                        aliasInput.setError("That nickname already exists. Remove it first to reuse it.");
+                        return;
+                    }
+                    JSONObject record = new JSONObject();
+                    record.put("alias", alias);
+                    record.put("aliasKey", key);
+                    record.put("contactId", contactId);
+                    record.put("displayName", displayName == null ? "Unknown contact" : displayName);
+                    record.put("phoneNumber", phoneNumber);
+                    record.put("savedAt", System.currentTimeMillis());
+                    updated.put(record);
+                    getSharedPreferences(CONTACT_NICKNAMES_PREFS, MODE_PRIVATE)
+                            .edit().putString(CONTACT_NICKNAMES_KEY, updated.toString()).apply();
+                    dialog.dismiss();
+                    addChatMessage("P AI", "Saved the nickname " + alias
+                            + " for " + (displayName == null ? "this contact" : displayName)
+                            + ". You can now say: Call " + alias + ".");
+                    updateStatus("Contact nickname saved on this device.");
+                } catch (JSONException exception) {
+                    showMessage("P AI could not save that nickname. Please try again.");
+                }
+            });
+        });
+        dialog.show();
+        PAITheme.styleDialog(dialog, lightTheme);
+    }
+
+    private void confirmRemoveContactNickname(String alias) {
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("REMOVE NICKNAME")
+                .setMessage("Remove the saved nickname \"" + alias
+                        + "\"? The phone contact itself will not be deleted.")
+                .setPositiveButton("REMOVE", (d, which) -> {
+                    JSONArray existing = getSavedContactNicknames();
+                    JSONArray updated = new JSONArray();
+                    for (int i = 0; i < existing.length(); i++) {
+                        JSONObject item = existing.optJSONObject(i);
+                        if (item != null && !alias.equalsIgnoreCase(
+                                item.optString("alias", ""))) updated.put(item);
+                    }
+                    getSharedPreferences(CONTACT_NICKNAMES_PREFS, MODE_PRIVATE)
+                            .edit().putString(CONTACT_NICKNAMES_KEY, updated.toString()).apply();
+                    showMessage("Nickname removed. Your phone contact is unchanged.");
+                })
+                .setNegativeButton("CANCEL", null)
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, lightTheme);
+    }
+
+    private JSONObject findSavedNickname(String requestedAlias) {
+        if (requestedAlias == null) return null;
+        String key = requestedAlias.trim().toLowerCase(Locale.ROOT);
+        JSONArray aliases = getSavedContactNicknames();
+        for (int i = 0; i < aliases.length(); i++) {
+            JSONObject item = aliases.optJSONObject(i);
+            if (item != null && key.equals(item.optString("aliasKey", ""))) return item;
+        }
+        return null;
+    }
+
+    private ContactMatch findVerifiedNicknameContact(JSONObject record) {
+        if (record == null) return null;
+        long contactId = record.optLong("contactId", -1L);
+        String savedNumber = record.optString("phoneNumber", "");
+        String savedDigits = savedNumber.replaceAll("\\D", "");
+        if (contactId <= 0 || savedDigits.isEmpty()) return null;
+
+        String[] projection = {
+                ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER
+        };
+        String selection = ContactsContract.CommonDataKinds.Phone.CONTACT_ID + "=?";
+        try (android.database.Cursor cursor = getContentResolver().query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                projection, selection, new String[]{String.valueOf(contactId)}, null)) {
+            if (cursor == null) return null;
+            while (cursor.moveToNext()) {
+                int nameIndex = cursor.getColumnIndex(
+                        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME);
+                int numberIndex = cursor.getColumnIndex(
+                        ContactsContract.CommonDataKinds.Phone.NUMBER);
+                if (nameIndex < 0 || numberIndex < 0) continue;
+                String currentNumber = cursor.getString(numberIndex);
+                if (currentNumber != null
+                        && savedDigits.equals(currentNumber.replaceAll("\\D", ""))) {
+                    return new ContactMatch(contactId, cursor.getString(nameIndex), currentNumber);
+                }
+            }
+        } catch (Exception exception) {
+            android.util.Log.e("PAI_CONTACTS", "Could not verify saved nickname contact.", exception);
+        }
+        return null;
+    }
 
     // ---------------------------------------------------------------------
     // Smart Contacts and direct calling
@@ -1602,14 +1861,25 @@ public class ChatActivity extends Activity {
     private void findAndCallContact(String contactName) {
         updateStatus("Finding " + contactName + " in your contacts...");
         new Thread(() -> {
-            ArrayList<ContactMatch> matches = queryPhoneContacts(contactName);
+            JSONObject nicknameRecord = findSavedNickname(contactName);
+            ContactMatch verifiedNickname = nicknameRecord == null
+                    ? null : findVerifiedNicknameContact(nicknameRecord);
+            ArrayList<ContactMatch> matches = nicknameRecord != null
+                    ? new ArrayList<>() : queryPhoneContacts(contactName);
+            if (verifiedNickname != null) matches.add(verifiedNickname);
             runOnUiThread(() -> {
                 if (isActivityDestroyed || isFinishing()) return;
 
                 if (matches.isEmpty()) {
-                    updateStatus("No matching contact was found.");
-                    addChatMessage("P AI", "I couldn't find a saved phone contact matching "
-                            + contactName + ". Check the contact name or save it in your phone first.");
+                    updateStatus("No verified contact match was found.");
+                    if (nicknameRecord != null) {
+                        addChatMessage("P AI", "I found your saved nickname for "
+                                + contactName + ", but its original phone number could not be verified. "
+                                + "I did not place a call. Remove and save the nickname again.");
+                    } else {
+                        addChatMessage("P AI", "I couldn't find a saved phone contact matching "
+                                + contactName + ". Check the contact name or save it in your phone first.");
+                    }
                     return;
                 }
 
