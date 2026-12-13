@@ -2385,7 +2385,7 @@ public class ChatActivity extends Activity {
         boolean skippedCurrentQuestion = false;
         int totalCharacters = 0;
 
-        // Walk backwards so the newest messages are retained within the limits.
+        // Select recent complete messages. Never cut a message in half.
         for (int i = conversationHistory.length() - 1; i >= 0; i--) {
             JSONObject saved = conversationHistory.optJSONObject(i);
             if (saved == null) continue;
@@ -2400,7 +2400,7 @@ public class ChatActivity extends Activity {
             } else if ("P AI".equalsIgnoreCase(sender)) {
                 role = "assistant";
             } else {
-                // Do not send system notices or local command feedback as context.
+                // Keep local system notices and device actions private.
                 continue;
             }
 
@@ -2411,13 +2411,15 @@ public class ChatActivity extends Activity {
                 continue;
             }
 
+            // Oversized messages are excluded rather than sent as fragments.
             if (content.length() > MAX_CONTEXT_ITEM_LENGTH) {
-                content = content.substring(content.length() - MAX_CONTEXT_ITEM_LENGTH);
+                continue;
             }
+
+            // Stop at the first older message that cannot fit. This preserves
+            // the newest context as complete user/assistant exchanges.
             if (totalCharacters + content.length() > MAX_CONTEXT_TOTAL_LENGTH) {
-                int remaining = MAX_CONTEXT_TOTAL_LENGTH - totalCharacters;
-                if (remaining <= 0) break;
-                content = content.substring(content.length() - remaining);
+                break;
             }
 
             try {
@@ -2427,19 +2429,31 @@ public class ChatActivity extends Activity {
                 eligibleMessages.add(contextItem);
                 totalCharacters += content.length();
             } catch (JSONException ignored) {
-                // Skip a malformed item without interrupting the chat request.
+                // Skip malformed saved content without interrupting chat.
             }
 
-            if (eligibleMessages.size() >= MAX_CONTEXT_HISTORY_MESSAGES
-                    || totalCharacters >= MAX_CONTEXT_TOTAL_LENGTH) {
+            if (eligibleMessages.size() >= MAX_CONTEXT_HISTORY_MESSAGES) {
                 break;
             }
         }
 
-        // Reverse the backward collection to restore normal conversation order.
+        // Restore chronological order before checking turn boundaries.
         for (int i = eligibleMessages.size() - 1; i >= 0; i--) {
             result.put(eligibleMessages.get(i));
         }
+
+        // If limits removed the question for the oldest retained answer,
+        // drop that orphaned answer instead of confusing the model.
+        if (result.length() > 0
+                && "assistant".equals(
+                        result.optJSONObject(0).optString("role", ""))) {
+            JSONArray completeTurns = new JSONArray();
+            for (int i = 1; i < result.length(); i++) {
+                completeTurns.put(result.optJSONObject(i));
+            }
+            return completeTurns;
+        }
+
         return result;
     }
 
