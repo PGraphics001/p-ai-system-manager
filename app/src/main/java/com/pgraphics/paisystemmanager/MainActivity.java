@@ -2164,6 +2164,7 @@ public class MainActivity extends Activity {
         int ramPercent = -1;
         long ramTotal = 0L;
         long ramAvailable = 0L;
+        boolean lowMemory = false;
         String memoryDetails;
         try {
             ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
@@ -2171,13 +2172,15 @@ public class MainActivity extends Activity {
             manager.getMemoryInfo(memory);
             ramTotal = memory.totalMem;
             ramAvailable = memory.availMem;
+            lowMemory = memory.lowMemory;
             long used = Math.max(0L, ramTotal - ramAvailable);
             ramPercent = ramTotal > 0 ? (int) (used * 100L / ramTotal) : -1;
             memoryDetails = "Total RAM: " + formatStorage(ramTotal)
                     + " | In use: " + formatStorage(used)
                     + " | Available: " + formatStorage(ramAvailable)
                     + " | Usage: " + (ramPercent >= 0 ? ramPercent + "%" : "Unavailable")
-                    + " | Status: " + (ramPercent >= 90
+                    + " | Android low-memory signal: " + (lowMemory ? "Active" : "Not active")
+                    + " | Status: " + (lowMemory || ramPercent >= 90
                     ? "High memory pressure" : ramPercent >= 80
                     ? "Elevated memory use" : "Within normal range");
         } catch (Exception e) {
@@ -2185,6 +2188,7 @@ public class MainActivity extends Activity {
         }
 
         boolean batteryAvailable = false;
+        boolean batteryCharging = false;
         int batteryPercent = -1;
         int batteryTemperature = -1;
         int batteryHealth = -1;
@@ -2197,6 +2201,8 @@ public class MainActivity extends Activity {
                 int level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
                 int scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
                 int status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+                batteryCharging = status == BatteryManager.BATTERY_STATUS_CHARGING
+                        || status == BatteryManager.BATTERY_STATUS_FULL;
                 batteryHealth = battery.getIntExtra(BatteryManager.EXTRA_HEALTH, -1);
                 batteryTemperature = battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1);
                 batteryPercent = level >= 0 && scale > 0 ? level * 100 / scale : -1;
@@ -2239,6 +2245,53 @@ public class MainActivity extends Activity {
             networkDetails = "Unable to read network status on this device.";
         }
 
+        boolean powerSaveMode = false;
+        int thermalStatus = -1;
+        String powerDetails = "Power-management readings are unavailable.";
+        try {
+            android.os.PowerManager powerManager =
+                    (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            if (powerManager != null) {
+                powerSaveMode = powerManager.isPowerSaveMode();
+                powerDetails = "Battery saver: " + (powerSaveMode ? "On" : "Off");
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    thermalStatus = powerManager.getCurrentThermalStatus();
+                    String thermalLabel;
+                    switch (thermalStatus) {
+                        case android.os.PowerManager.THERMAL_STATUS_NONE:
+                            thermalLabel = "Normal";
+                            break;
+                        case android.os.PowerManager.THERMAL_STATUS_LIGHT:
+                            thermalLabel = "Light";
+                            break;
+                        case android.os.PowerManager.THERMAL_STATUS_MODERATE:
+                            thermalLabel = "Moderate";
+                            break;
+                        case android.os.PowerManager.THERMAL_STATUS_SEVERE:
+                            thermalLabel = "Severe";
+                            break;
+                        case android.os.PowerManager.THERMAL_STATUS_CRITICAL:
+                            thermalLabel = "Critical";
+                            break;
+                        case android.os.PowerManager.THERMAL_STATUS_EMERGENCY:
+                            thermalLabel = "Emergency";
+                            break;
+                        case android.os.PowerManager.THERMAL_STATUS_SHUTDOWN:
+                            thermalLabel = "Shutdown";
+                            break;
+                        default:
+                            thermalLabel = "Not reported";
+                            break;
+                    }
+                    powerDetails += " | Android thermal status: " + thermalLabel;
+                } else {
+                    powerDetails += " | Thermal status: Not exposed by this Android version";
+                }
+            }
+        } catch (Exception ignored) {
+            powerDetails = "Power-management readings could not be retrieved.";
+        }
+
         long cacheBytes = getDirectorySize(getCacheDir());
         if (getExternalCacheDir() != null) {
             cacheBytes += getDirectorySize(getExternalCacheDir());
@@ -2258,15 +2311,19 @@ public class MainActivity extends Activity {
             diagnosticLines.add("INFO — Storage could not be checked.");
         }
 
-        if (ramPercent >= 90) {
+        if (lowMemory || ramPercent >= 90) {
             issueCount++;
-            diagnosticLines.add("ATTENTION — RAM use is high. Close apps you are not using if the phone feels slow.");
+            diagnosticLines.add("ATTENTION — Android reports memory pressure or RAM use is high. Save your work and close apps you are not using if the phone feels slow.");
         } else if (ramPercent >= 0) {
-            diagnosticLines.add("GOOD — Current RAM reading is within the monitored range.");
+            diagnosticLines.add("GOOD — Current RAM reading is within the monitored range and Android has not flagged low memory.");
         } else {
             diagnosticLines.add("INFO — RAM could not be checked.");
         }
 
+        if (batteryPercent >= 0 && batteryPercent <= 15 && !batteryCharging) {
+            issueCount++;
+            diagnosticLines.add("ATTENTION — Battery charge is low. Connect a charger soon if you need to keep using the phone.");
+        }
         if (batteryTemperature >= 450) {
             issueCount++;
             diagnosticLines.add("WARNING — Battery temperature is elevated. Stop demanding tasks and let the phone cool naturally.");
@@ -2279,6 +2336,22 @@ public class MainActivity extends Activity {
         } else {
             diagnosticLines.add("INFO — Battery sensor reading is unavailable.");
         }
+
+        if (thermalStatus >= android.os.PowerManager.THERMAL_STATUS_SEVERE) {
+            issueCount++;
+            diagnosticLines.add("WARNING — Android reports severe device thermal conditions. Pause demanding activity and allow the phone to cool naturally.");
+        } else if (thermalStatus >= android.os.PowerManager.THERMAL_STATUS_MODERATE) {
+            issueCount++;
+            diagnosticLines.add("ATTENTION — Android reports elevated device temperature. Reduce demanding activity and monitor the phone.");
+        } else if (thermalStatus >= 0) {
+            diagnosticLines.add("GOOD — Android thermal status is normal or light.");
+        } else {
+            diagnosticLines.add("INFO — Device thermal status is not available through this Android version or device.");
+        }
+
+        diagnosticLines.add(powerSaveMode
+                ? "POWER — Battery Saver is enabled; background activity or performance may be limited."
+                : "POWER — Battery Saver is currently off.");
 
         diagnosticLines.add(networkConnected
                 ? "CONNECTED — Android reports an active network. This does not guarantee every website or service is reachable."
@@ -2317,6 +2390,7 @@ public class MainActivity extends Activity {
         addDeviceManagerCard(content, "▤", "MEMORY MONITOR", memoryDetails);
         addDeviceManagerCard(content, "ϟ", "BATTERY MONITOR", batteryDetails);
         addDeviceManagerCard(content, "⌁", "NETWORK STATUS", networkDetails);
+        addDeviceManagerCard(content, "◉", "POWER & THERMAL", powerDetails);
 
         TextView diagnosticsTitle = createText("SMART DIAGNOSTICS", 13, CYAN, true);
         LinearLayout.LayoutParams diagnosticsParams = new LinearLayout.LayoutParams(
