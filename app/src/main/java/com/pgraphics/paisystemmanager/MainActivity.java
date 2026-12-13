@@ -3281,7 +3281,8 @@ public class MainActivity extends Activity {
         long firstObserved = history.getLong(prefix + "first_observed", 0L);
         int occurrences = history.getInt(prefix + "occurrences", 0);
         int previousSeverity = history.getInt(prefix + "last_severity", severity);
-        String trend = "TREND — Not enough separate readings to determine a change.";
+        String trend = history.getString(prefix + "last_trend",
+                "TREND — Not enough separate readings to determine a change.");
 
         if (!active) {
             history.edit()
@@ -3289,6 +3290,8 @@ public class MainActivity extends Activity {
                     .putLong(prefix + "first_observed", 0L)
                     .putInt(prefix + "occurrences", 0)
                     .putInt(prefix + "last_severity", 0)
+                    .putInt(prefix + "previous_severity", 0)
+                    .putString(prefix + "last_trend", "")
                     .apply();
             return "CLEAR — No active warning in the latest check.";
         }
@@ -3300,9 +3303,11 @@ public class MainActivity extends Activity {
             if (lastObserved == 0L || expiredStreak) {
                 firstObserved = now;
                 occurrences = 1;
+                previousSeverity = severity;
                 trend = "TREND — Baseline recorded; another check is needed.";
             } else {
                 occurrences++;
+                previousSeverity = history.getInt(prefix + "last_severity", severity);
                 if (severity < previousSeverity) {
                     trend = "TREND — Improving compared with the previous recorded reading.";
                 } else if (severity > previousSeverity) {
@@ -3315,7 +3320,9 @@ public class MainActivity extends Activity {
                     .putLong(prefix + "first_observed", firstObserved)
                     .putLong(prefix + "last_observed", now)
                     .putInt(prefix + "occurrences", occurrences)
+                    .putInt(prefix + "previous_severity", previousSeverity)
                     .putInt(prefix + "last_severity", severity)
+                    .putString(prefix + "last_trend", trend)
                     .apply();
         } else if (firstObserved == 0L) {
             // Migrate observations created by the previous history version.
@@ -3328,10 +3335,20 @@ public class MainActivity extends Activity {
         String duration = durationHours >= 24L
                 ? (durationHours / 24L) + " day(s)"
                 : Math.max(1L, durationHours) + " hour(s)";
+        String firstSeen = android.text.format.DateFormat.format(
+                "dd MMM yyyy, HH:mm", firstObserved).toString();
+        String lastSeen = android.text.format.DateFormat.format(
+                "dd MMM yyyy, HH:mm", lastObserved > 0L ? lastObserved : now).toString();
+        String[] levels = {"Normal", "Elevated", "High", "Critical"};
+        String previousLevel = levels[Math.max(0, Math.min(3, previousSeverity))];
+        String currentLevel = levels[Math.max(0, Math.min(3, severity))];
         String recurrence = occurrences >= 2
                 ? "RECURRING — " + occurrences + " separate observations over " + duration + ". "
                 : "NEW — First recorded observation. ";
-        return recurrence + trend;
+        return recurrence
+                + "FIRST SEEN — " + firstSeen + ". LAST CHECKED — " + lastSeen + ". "
+                + "SEVERITY — " + previousLevel + " to " + currentLevel + ". "
+                + trend;
     }
 
     private void addMaintenanceHistoryRow(LinearLayout parent, String label, String detail) {
