@@ -2485,11 +2485,17 @@ public class MainActivity extends Activity {
         content.addView(healthPanel);
 
         // Record distinct maintenance observations to identify recurring conditions.
-        String storageHistory = recordMaintenanceObservation("storage", storagePercent >= 80);
-        String memoryHistory = recordMaintenanceObservation("memory", lowMemory || ramPercent >= 90);
-        String batteryHistory = recordMaintenanceObservation("battery", batteryAttention);
+        String storageHistory = recordMaintenanceObservation("storage",
+                storagePercent >= 80, storagePercent >= 90 ? 2 : storagePercent >= 80 ? 1 : 0);
+        String memoryHistory = recordMaintenanceObservation("memory",
+                lowMemory || ramPercent >= 90, lowMemory || ramPercent >= 90 ? 2 : ramPercent >= 80 ? 1 : 0);
+        int batterySeverity = batteryCritical ? 3 : batteryAttention ? 2 : 0;
+        String batteryHistory = recordMaintenanceObservation("battery",
+                batteryAttention, batterySeverity);
+        int thermalSeverity = thermalStatus >= android.os.PowerManager.THERMAL_STATUS_SEVERE ? 3
+                : thermalStatus >= android.os.PowerManager.THERMAL_STATUS_MODERATE ? 2 : 0;
         String thermalHistory = recordMaintenanceObservation("thermal",
-                thermalStatus >= android.os.PowerManager.THERMAL_STATUS_MODERATE);
+                thermalSeverity >= 2, thermalSeverity);
 
         LinearLayout actionPanel = new LinearLayout(this);
         actionPanel.setOrientation(LinearLayout.VERTICAL);
@@ -3266,38 +3272,66 @@ public class MainActivity extends Activity {
     // LOCAL MAINTENANCE HISTORY
     // =========================================================
 
-    private String recordMaintenanceObservation(String key, boolean active) {
+    private String recordMaintenanceObservation(String key, boolean active, int severity) {
         android.content.SharedPreferences history = getSharedPreferences(
                 "pai_maintenance_history", MODE_PRIVATE);
         String prefix = key + "_";
         long now = System.currentTimeMillis();
         long lastObserved = history.getLong(prefix + "last_observed", 0L);
+        long firstObserved = history.getLong(prefix + "first_observed", 0L);
         int occurrences = history.getInt(prefix + "occurrences", 0);
+        int previousSeverity = history.getInt(prefix + "last_severity", severity);
+        String trend = "TREND — Not enough separate readings to determine a change.";
 
         if (!active) {
             history.edit()
                     .putLong(prefix + "last_observed", 0L)
+                    .putLong(prefix + "first_observed", 0L)
                     .putInt(prefix + "occurrences", 0)
+                    .putInt(prefix + "last_severity", 0)
                     .apply();
             return "CLEAR — No active warning in the latest check.";
         }
 
-        // Count a repeat only after six hours; reset the streak after a gap over 48 hours.
+        // Compare severity only on distinct observations at least six hours apart.
         if (lastObserved == 0L || now - lastObserved >= 6L * 60L * 60L * 1000L) {
-            occurrences = lastObserved > 0L
-                    && now - lastObserved > 48L * 60L * 60L * 1000L
-                    ? 1 : occurrences + 1;
+            boolean expiredStreak = lastObserved > 0L
+                    && now - lastObserved > 48L * 60L * 60L * 1000L;
+            if (lastObserved == 0L || expiredStreak) {
+                firstObserved = now;
+                occurrences = 1;
+                trend = "TREND — Baseline recorded; another check is needed.";
+            } else {
+                occurrences++;
+                if (severity < previousSeverity) {
+                    trend = "TREND — Improving compared with the previous recorded reading.";
+                } else if (severity > previousSeverity) {
+                    trend = "TREND — Worsening compared with the previous recorded reading.";
+                } else {
+                    trend = "TREND — No severity change since the previous recorded reading.";
+                }
+            }
             history.edit()
+                    .putLong(prefix + "first_observed", firstObserved)
                     .putLong(prefix + "last_observed", now)
                     .putInt(prefix + "occurrences", occurrences)
+                    .putInt(prefix + "last_severity", severity)
                     .apply();
+        } else if (firstObserved == 0L) {
+            // Migrate observations created by the previous history version.
+            firstObserved = lastObserved;
+            history.edit().putLong(prefix + "first_observed", firstObserved).apply();
         }
 
-        if (occurrences >= 2) {
-            return "RECURRING — Detected in " + occurrences
-                    + " separate observations. Review the recommended action.";
-        }
-        return "NEW — First recorded observation. Check again later to see whether it persists.";
+        long durationMillis = Math.max(0L, now - firstObserved);
+        long durationHours = durationMillis / (60L * 60L * 1000L);
+        String duration = durationHours >= 24L
+                ? (durationHours / 24L) + " day(s)"
+                : Math.max(1L, durationHours) + " hour(s)";
+        String recurrence = occurrences >= 2
+                ? "RECURRING — " + occurrences + " separate observations over " + duration + ". "
+                : "NEW — First recorded observation. ";
+        return recurrence + trend;
     }
 
     private void addMaintenanceHistoryRow(LinearLayout parent, String label, String detail) {
