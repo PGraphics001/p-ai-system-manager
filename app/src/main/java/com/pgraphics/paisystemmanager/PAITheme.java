@@ -24,21 +24,17 @@ public final class PAITheme {
     private PAITheme() { }
 
     public static GradientDrawable createTechBackground() {
-        GradientDrawable background = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[] {
-                        Color.rgb(7, 17, 31),
-                        Color.rgb(11, 25, 43),
-                        Color.rgb(7, 18, 33)
-                });
+        // A consistent, low-glare navy canvas keeps every manager screen calm.
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(Color.rgb(7, 17, 31));
         return background;
     }
 
-    /** Subtle navy toolbar surface with a quiet steel-blue divider. */
+    /** Muted toolbar surface with a restrained steel-blue divider. */
     public static GradientDrawable createTechBarBackground() {
         GradientDrawable bar = new GradientDrawable();
         bar.setColor(Color.rgb(13, 30, 50));
-        bar.setStroke(1, Color.rgb(43, 70, 96));
+        bar.setStroke(1, Color.argb(90, 91, 125, 154));
         return bar;
     }
 
