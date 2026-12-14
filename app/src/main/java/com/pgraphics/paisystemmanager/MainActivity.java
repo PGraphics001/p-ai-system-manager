@@ -3011,7 +3011,7 @@ public class MainActivity extends Activity {
         addSettingsRow(assistant, "✦", "AI Assistant",
                 "Open your P AI assistant", this::openChat, false);
         addSettingsRow(assistant, "♫", "Voice settings",
-                "Speech input and voice features", this::openVoiceAssistant, true);
+                "Microphone access and speech input", this::showVoiceSettingsDialog, true);
 
         LinearLayout device = addSettingsSection(content, "DEVICE MANAGEMENT");
         addSettingsRow(device, "⚙", "Maintenance Centre",
@@ -3028,16 +3028,54 @@ public class MainActivity extends Activity {
                 "View your signed-in account", this::openAccountSettings, false);
         addSettingsRow(account, "◆", "Privacy and security",
                 "Your account and personal data protections",
-                () -> showInformationDialog("Privacy & Security",
-                        "P AI uses your signed-in account to protect personal memory. "
-                                + "Your saved memories are separated by account. "
-                                + "Contact information is processed locally for contact features."), true);
+                this::showPrivacyInformation, true);
 
         LinearLayout about = addSettingsSection(content, "ABOUT");
         addSettingsRow(about, "ⓘ", "About P AI",
                 "Application information and version", this::showHelpAndAbout, true);
 
         setContentView(root);
+    }
+
+    private void showVoiceSettingsDialog() {
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("VOICE & MICROPHONE")
+                .setMessage(
+                        "P AI supports speech input from the microphone button inside AI Chat. "
+                                + "Android may ask for microphone permission when you use this feature. "
+                                + "You can deny permission and continue typing messages. "
+                                + "This Settings option does not start background wake-word listening.")
+                .setPositiveButton("OPEN AI CHAT", (created, which) -> openChat())
+                .setNegativeButton("CLOSE", null)
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, false);
+    }
+
+    private void showPrivacyInformation() {
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("PRIVACY & SECURITY")
+                .setMessage(
+                        "ACCOUNT & MEMORY\\nSaved P AI memories are associated with your signed-in account. "
+                                + "Sign out when you do not want this device to keep an active account session.\\n\\n"
+                                + "CONTACTS\\nContact lookup and nickname preferences are handled on this device "
+                                + "for the contact features you choose to use.\\n\\n"
+                                + "DEVICE ACCESS\\nAndroid controls microphone, contacts and storage permissions. "
+                                + "You can review or change app permissions in Android Settings. "
+                                + "P AI does not silently clear other apps' data or cache.")
+                .setPositiveButton("ANDROID APP SETTINGS", (created, which) -> {
+                    try {
+                        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:" + getPackageName()));
+                        startActivity(intent);
+                    } catch (Exception exception) {
+                        showMessage("Android app settings could not be opened.");
+                    }
+                })
+                .setNegativeButton("CLOSE", null)
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, false);
     }
 
     private void showChatThemeSettings() {
@@ -3246,17 +3284,29 @@ public class MainActivity extends Activity {
     // =========================================================
 
     private void showHelpAndAbout() {
+        String versionName = "Not available";
+        try {
+            android.content.pm.PackageInfo packageInfo =
+                    getPackageManager().getPackageInfo(getPackageName(), 0);
+            if (packageInfo.versionName != null && !packageInfo.versionName.trim().isEmpty()) {
+                versionName = packageInfo.versionName;
+            }
+        } catch (Exception exception) {
+            android.util.Log.w("PAI_ABOUT", "Unable to read application version.", exception);
+        }
 
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("About P AI System Manager")
+                .setTitle("ABOUT P AI SYSTEM MANAGER")
                 .setMessage(
-                        "P AI System Manager\n\nYour intelligent personal assistant and device manager.\n\nVersion 1.2.0\n\nDeveloped by P Graphics."
+                        "P AI System Manager\\n\\n"
+                                + "Your intelligent personal assistant and device manager.\\n\\n"
+                                + "Installed version: " + versionName + "\\n\\n"
+                                + "Developed by P Graphics."
                 )
-                .setPositiveButton("Close", null)
+                .setPositiveButton("CLOSE", null)
                 .create();
         dialog.show();
         PAITheme.styleDialog(dialog, false);
-
     }
 
     // =========================================================
