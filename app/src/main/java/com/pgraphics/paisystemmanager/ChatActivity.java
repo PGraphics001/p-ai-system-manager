@@ -1282,7 +1282,7 @@ public class ChatActivity extends Activity {
 
                                 @Override
                                 public void onError(String utteranceId) {
-                                    finishSpeechIfCurrent(utteranceId);
+                                    failSpeechIfCurrent(utteranceId);
                                 }
 
                                 @Override
@@ -1290,7 +1290,7 @@ public class ChatActivity extends Activity {
                                         String utteranceId,
                                         int errorCode
                                 ) {
-                                    finishSpeechIfCurrent(utteranceId);
+                                    failSpeechIfCurrent(utteranceId);
                                 }
                             }
                     );
@@ -1415,10 +1415,34 @@ public class ChatActivity extends Activity {
                 return;
             }
 
+            // Only the final chunk of the currently active request may reset
+            // its speaker button. Late callbacks from older requests are ignored.
             if (activeSpeechFinalUtteranceId != null
                     && activeSpeechFinalUtteranceId.equals(utteranceId)) {
                 resetSpeechButton();
             }
+        });
+    }
+
+    /**
+     * An error in any chunk must cancel the entire current response queue.
+     * The request prefix prevents late callbacks from an older playback from
+     * stopping a newer response.
+     */
+    private void failSpeechIfCurrent(String utteranceId) {
+        runOnUiThread(() -> {
+            if (isActivityDestroyed || activeSpeechRequestId == null
+                    || utteranceId == null) {
+                return;
+            }
+
+            String activePrefix = activeSpeechRequestId + "_part_";
+            if (!utteranceId.startsWith(activePrefix)) {
+                return;
+            }
+
+            stopCurrentSpeech();
+            showMessage("P AI stopped reading because speech playback encountered an error.");
         });
     }
 
