@@ -216,22 +216,26 @@ public class ChatActivity extends Activity {
         Button button = new Button(this);
         button.setText(label);
         button.setAllCaps(false);
-        button.setTextSize(15);
+        button.setTextSize(14);
         button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         button.setTextColor(primaryTextColor);
-        button.setPadding(dp(14), dp(5), dp(14), dp(5));
-        button.setMinHeight(dp(46));
-        button.setBackground(createRoundedBackground(PANEL_COLOR, dp(12),
-                lightTheme ? Color.rgb(220, 228, 238) : Color.rgb(95, 190, 255), dp(1)));
+        button.setPadding(dp(14), 0, dp(12), 0);
+        button.setMinHeight(dp(44));
+        button.setSingleLine(true);
+        button.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        button.setBackground(createRoundedBackground(
+                lightTheme ? Color.rgb(255, 255, 255) : Color.rgb(17, 38, 62),
+                dp(11), Color.TRANSPARENT, 0));
         return button;
     }
 
     private void addDrawerSectionTitle(LinearLayout parent, String label) {
         TextView heading = new TextView(this);
         heading.setText(label);
-        heading.setTextSize(12);
+        heading.setTextSize(11);
         heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        heading.setTextColor(ACCENT_COLOR);
+        heading.setLetterSpacing(0.08f);
+        heading.setTextColor(secondaryTextColor);
         heading.setPadding(dp(5), dp(12), dp(5), dp(5));
         parent.addView(heading);
     }
@@ -257,40 +261,53 @@ public class ChatActivity extends Activity {
     }
 
     private void showChatDrawer() {
+        final int drawerBackground = lightTheme
+                ? Color.rgb(247, 250, 253) : Color.rgb(10, 20, 33);
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(16), dp(12), dp(16), dp(12));
-        panel.setBackground(lightTheme
-                ? new android.graphics.drawable.GradientDrawable(
-                        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                        new int[]{Color.rgb(235, 245, 255), Color.rgb(216, 233, 252)})
-                : PAITheme.createTechBackground());
+        panel.setPadding(dp(16), dp(14), dp(16), dp(12));
+        panel.setBackgroundColor(drawerBackground);
 
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
         TextView brand = new TextView(this);
-        brand.setText("P AI  •  CHATS");
-        brand.setTextSize(19);
+        brand.setText("P AI");
+        brand.setTextSize(23);
         brand.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        brand.setTextColor(ACCENT_COLOR);
-        brand.setPadding(dp(4), dp(5), dp(4), dp(12));
-        panel.addView(brand);
+        brand.setTextColor(primaryTextColor);
+        header.addView(brand, new LinearLayout.LayoutParams(0, dp(52), 1));
 
-        Button newChat = createDrawerButton("＋   New Chat");
-        Button searchChats = createDrawerButton("⌕   Search Chats");
-        panel.addView(newChat);
-        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        searchParams.topMargin = dp(7);
-        panel.addView(searchChats, searchParams);
+        Button searchChats = createDrawerButton("⌕  Search");
+        searchChats.setTextSize(13);
+        searchChats.setGravity(Gravity.CENTER);
+        searchChats.setMinHeight(dp(42));
+        header.addView(searchChats, new LinearLayout.LayoutParams(dp(104), dp(42)));
+        panel.addView(header);
 
-        addDrawerSectionTitle(panel, "CHAT HISTORY");
+        Button newChat = createDrawerButton("＋   New chat");
+        newChat.setTextColor(lightTheme ? Color.WHITE : Color.rgb(7, 24, 40));
+        newChat.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        newChat.setBackground(createRoundedBackground(ACCENT_COLOR, dp(24),
+                Color.TRANSPARENT, 0));
+        LinearLayout.LayoutParams newChatParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
+        newChatParams.topMargin = dp(12);
+        panel.addView(newChat, newChatParams);
+
+        addDrawerSectionTitle(panel, "RECENT CONVERSATIONS");
         ScrollView historyScroll = new ScrollView(this);
+        historyScroll.setFillViewport(false);
+        historyScroll.setVerticalScrollBarEnabled(false);
         LinearLayout historyList = new LinearLayout(this);
         historyList.setOrientation(LinearLayout.VERTICAL);
+
         LinkedHashMap<String, ArrayList<JSONObject>> grouped = new LinkedHashMap<>();
         for (int i = conversations.length() - 1; i >= 0; i--) {
             JSONObject item = conversations.optJSONObject(i);
             if (item == null) continue;
-            String dateGroup = conversationDateLabel(item.optLong("updatedAt", item.optLong("createdAt", 0)));
+            String dateGroup = conversationDateLabel(
+                    item.optLong("updatedAt", item.optLong("createdAt", 0)));
             if (!grouped.containsKey(dateGroup)) grouped.put(dateGroup, new ArrayList<>());
             grouped.get(dateGroup).add(item);
         }
@@ -299,23 +316,29 @@ public class ChatActivity extends Activity {
             for (JSONObject item : group.getValue()) {
                 String id = item.optString("id", "");
                 String title = item.optString("title", "New chat");
-                Button row = createDrawerButton((id.equals(activeConversationId) ? "✓  " : "") + title);
-                row.setTextSize(14);
+                Button row = createDrawerButton(
+                        (id.equals(activeConversationId) ? "●  " : "   ") + title);
+                row.setTextSize(13);
+                row.setMinHeight(dp(43));
+                row.setBackground(createRoundedBackground(
+                        id.equals(activeConversationId)
+                                ? (lightTheme ? Color.rgb(225, 239, 251) : Color.rgb(24, 52, 77))
+                                : drawerBackground,
+                        dp(9), Color.TRANSPARENT, 0));
                 row.setOnClickListener(v -> {
-                    // Close the drawer first; the selected conversation menu then opens.
                     Object drawerTag = v.getTag();
                     if (drawerTag instanceof AlertDialog) ((AlertDialog) drawerTag).dismiss();
                     showConversationOptions(id);
                 });
-                row.setTag(null);
                 historyList.addView(row);
             }
         }
         if (grouped.isEmpty()) {
             TextView empty = new TextView(this);
             empty.setText("Your conversations will appear here.");
+            empty.setTextSize(13);
             empty.setTextColor(secondaryTextColor);
-            empty.setPadding(dp(6), dp(8), dp(6), dp(8));
+            empty.setPadding(dp(8), dp(10), dp(8), dp(10));
             historyList.addView(empty);
         }
         historyScroll.addView(historyList);
@@ -323,32 +346,71 @@ public class ChatActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
         View divider = new View(this);
-        divider.setBackgroundColor(lightTheme ? Color.rgb(220, 228, 238) : Color.rgb(43, 66, 91));
+        divider.setBackgroundColor(lightTheme
+                ? Color.rgb(220, 228, 238) : Color.rgb(43, 60, 78));
         LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
-        dividerParams.setMargins(0, dp(10), 0, dp(8));
+        dividerParams.setMargins(0, dp(10), 0, dp(9));
         panel.addView(divider, dividerParams);
 
-        Button nicknames = createDrawerButton("♧   Contact Nicknames");
-        Button preferredContacts = createDrawerButton("★   Preferred Contacts");
-        Button frequentContacts = createDrawerButton("◷   Frequent Contacts");
-        Button settings = createDrawerButton("⚙   Settings");
-        Button theme = createDrawerButton("◐   Theme");
-        Button logout = createDrawerButton("↪   Log Out");
-        panel.addView(nicknames);
-        panel.addView(preferredContacts);
-        panel.addView(frequentContacts);
-        panel.addView(settings);
-        panel.addView(theme);
-        panel.addView(logout);
+        addDrawerSectionTitle(panel, "P AI TOOLS");
+        LinearLayout toolsRowOne = new LinearLayout(this);
+        toolsRowOne.setOrientation(LinearLayout.HORIZONTAL);
+        Button nicknames = createDrawerButton("♧  Nicknames");
+        Button preferredContacts = createDrawerButton("★  Preferred");
+        LinearLayout.LayoutParams toolParams = new LinearLayout.LayoutParams(0, dp(42), 1);
+        toolParams.setMargins(0, 0, dp(5), 0);
+        toolsRowOne.addView(nicknames, toolParams);
+        LinearLayout.LayoutParams secondToolParams = new LinearLayout.LayoutParams(0, dp(42), 1);
+        secondToolParams.setMargins(dp(5), 0, 0, 0);
+        toolsRowOne.addView(preferredContacts, secondToolParams);
+        panel.addView(toolsRowOne);
+
+        LinearLayout toolsRowTwo = new LinearLayout(this);
+        toolsRowTwo.setOrientation(LinearLayout.HORIZONTAL);
+        Button frequentContacts = createDrawerButton("◷  Frequent");
+        Button settings = createDrawerButton("⚙  Settings");
+        LinearLayout.LayoutParams thirdToolParams = new LinearLayout.LayoutParams(0, dp(42), 1);
+        thirdToolParams.setMargins(0, dp(6), dp(5), 0);
+        toolsRowTwo.addView(frequentContacts, thirdToolParams);
+        LinearLayout.LayoutParams fourthToolParams = new LinearLayout.LayoutParams(0, dp(42), 1);
+        fourthToolParams.setMargins(dp(5), dp(6), 0, 0);
+        toolsRowTwo.addView(settings, fourthToolParams);
+        panel.addView(toolsRowTwo);
+
+        LinearLayout footer = new LinearLayout(this);
+        footer.setOrientation(LinearLayout.HORIZONTAL);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
+        TextView footerLabel = new TextView(this);
+        footerLabel.setText("P AI  •  Personal assistant");
+        footerLabel.setTextSize(12);
+        footerLabel.setTextColor(secondaryTextColor);
+        footer.addView(footerLabel, new LinearLayout.LayoutParams(0, dp(42), 1));
+        Button theme = createDrawerButton("◐");
+        theme.setGravity(Gravity.CENTER);
+        theme.setMinWidth(dp(42));
+        theme.setMinHeight(dp(40));
+        Button logout = createDrawerButton("↪");
+        logout.setGravity(Gravity.CENTER);
+        logout.setMinWidth(dp(42));
+        logout.setMinHeight(dp(40));
+        footer.addView(theme);
+        footer.addView(logout);
+        LinearLayout.LayoutParams footerParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(44));
+        footerParams.topMargin = dp(4);
+        panel.addView(footer, footerParams);
 
         AlertDialog drawer = new AlertDialog.Builder(this).create();
         drawer.setView(panel);
         drawer.setOnShowListener(d -> {
             PAITheme.styleDialog(drawer, lightTheme);
             if (drawer.getWindow() != null) {
-                drawer.getWindow().setLayout((int) (getResources().getDisplayMetrics().widthPixels * 0.88f),
-                        (int) (getResources().getDisplayMetrics().heightPixels * 0.82f));
+                android.view.Window window = drawer.getWindow();
+                window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+                window.setLayout((int) (getResources().getDisplayMetrics().widthPixels * 0.88f),
+                        LinearLayout.LayoutParams.MATCH_PARENT);
+                window.setGravity(Gravity.START | Gravity.TOP);
             }
             for (int i = 0; i < historyList.getChildCount(); i++) {
                 View child = historyList.getChildAt(i);
