@@ -537,7 +537,10 @@ public class ChatActivity extends Activity {
             }
             for (int i = 0; i < historyList.getChildCount(); i++) {
                 View child = historyList.getChildAt(i);
-                if (child instanceof Button) child.setTag(drawer);
+                // Conversation rows are LinearLayouts, not Buttons. Attach the
+                // dialog to each history item so tapping a conversation closes
+                // the navigation drawer before opening its options.
+                child.setTag(drawer);
             }
         });
         newChat.setOnClickListener(v -> { drawer.dismiss(); createNewConversation(); });
