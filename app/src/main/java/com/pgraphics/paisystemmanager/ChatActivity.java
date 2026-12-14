@@ -683,26 +683,174 @@ public class ChatActivity extends Activity {
 
     }
 
+    private LinearLayout createSettingsOption(String icon, String title, String description) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(14), dp(10), dp(14), dp(10));
+        row.setBackground(createRoundedBackground(
+                lightTheme ? Color.rgb(255, 255, 255) : Color.rgb(17, 38, 62),
+                dp(14), lightTheme ? Color.rgb(222, 231, 241) : Color.rgb(42, 65, 88), dp(1)));
+
+        TextView iconView = new TextView(this);
+        iconView.setText(icon);
+        iconView.setTextSize(21);
+        iconView.setTextColor(ACCENT_COLOR);
+        iconView.setGravity(Gravity.CENTER);
+        row.addView(iconView, new LinearLayout.LayoutParams(dp(42), dp(42)));
+
+        LinearLayout textBlock = new LinearLayout(this);
+        textBlock.setOrientation(LinearLayout.VERTICAL);
+        textBlock.setPadding(dp(12), 0, dp(6), 0);
+        TextView titleView = new TextView(this);
+        titleView.setText(title);
+        titleView.setTextSize(14);
+        titleView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        titleView.setTextColor(primaryTextColor);
+        textBlock.addView(titleView);
+        TextView descriptionView = new TextView(this);
+        descriptionView.setText(description);
+        descriptionView.setTextSize(11);
+        descriptionView.setTextColor(secondaryTextColor);
+        descriptionView.setPadding(0, dp(3), 0, 0);
+        textBlock.addView(descriptionView);
+        row.addView(textBlock, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+
+        TextView arrow = new TextView(this);
+        arrow.setText("›");
+        arrow.setTextSize(24);
+        arrow.setTextColor(secondaryTextColor);
+        row.addView(arrow);
+        return row;
+    }
+
     private void showSettingsDialog() {
-        String[] options = {"Theme", "About P AI", "Device Settings"};
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(18), dp(16), dp(18), dp(14));
+        content.setBackgroundColor(lightTheme
+                ? Color.rgb(246, 249, 253) : Color.rgb(10, 20, 33));
+
+        LinearLayout heading = new LinearLayout(this);
+        heading.setOrientation(LinearLayout.HORIZONTAL);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout headingText = new LinearLayout(this);
+        headingText.setOrientation(LinearLayout.VERTICAL);
+        TextView title = new TextView(this);
+        title.setText("Settings");
+        title.setTextSize(23);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        title.setTextColor(primaryTextColor);
+        headingText.addView(title);
+        TextView subtitle = new TextView(this);
+        subtitle.setText("Manage your P AI experience");
+        subtitle.setTextSize(12);
+        subtitle.setTextColor(secondaryTextColor);
+        subtitle.setPadding(0, dp(3), 0, 0);
+        headingText.addView(subtitle);
+        heading.addView(headingText, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        Button close = createDrawerButton("Close");
+        close.setGravity(Gravity.CENTER);
+        close.setMinHeight(dp(38));
+        close.setTextSize(12);
+        heading.addView(close, new LinearLayout.LayoutParams(dp(76), dp(38)));
+        content.addView(heading);
+
+        View separator = new View(this);
+        separator.setBackgroundColor(lightTheme
+                ? Color.rgb(220, 228, 238) : Color.rgb(43, 60, 78));
+        LinearLayout.LayoutParams separatorParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+        separatorParams.setMargins(0, dp(16), 0, dp(12));
+        content.addView(separator, separatorParams);
+
+        addDrawerSectionTitle(content, "PREFERENCES");
+        LinearLayout options = new LinearLayout(this);
+        options.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout appearance = createSettingsOption(
+                "◐", "Appearance", "Choose dark, light or system theme");
+        LinearLayout.LayoutParams optionParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(70));
+        optionParams.bottomMargin = dp(9);
+        options.addView(appearance, optionParams);
+
+        addDrawerSectionTitle(content, "ACCOUNT AND DEVICE");
+        LinearLayout account = createSettingsOption(
+                "P", "P AI account", "View your signed-in account details");
+        LinearLayout.LayoutParams accountParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(70));
+        accountParams.bottomMargin = dp(9);
+        options.addView(account, accountParams);
+
+        LinearLayout device = createSettingsOption(
+                "⚙", "Device settings", "Open your Android system settings");
+        options.addView(device, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(70)));
+
+        addDrawerSectionTitle(content, "INFORMATION");
+        LinearLayout about = createSettingsOption(
+                "i", "About P AI", "Learn about P AI System Manager");
+        LinearLayout.LayoutParams aboutParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(70));
+        aboutParams.bottomMargin = dp(10);
+        options.addView(about, aboutParams);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.addView(options);
+        content.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+
+        TextView footer = new TextView(this);
+        footer.setText("P AI SYSTEM MANAGER");
+        footer.setTextSize(10);
+        footer.setLetterSpacing(0.12f);
+        footer.setGravity(Gravity.CENTER);
+        footer.setTextColor(secondaryTextColor);
+        footer.setPadding(0, dp(10), 0, dp(2));
+        content.addView(footer);
+
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("P AI SETTINGS")
-                .setItems(options, (clickedDialog, which) -> {
-                    if (which == 0) showThemeDialog();
-                    else if (which == 1) PAITheme.showDialog(new AlertDialog.Builder(this)
-                            .setTitle("ABOUT P AI SYSTEM MANAGER")
-                            .setMessage("P AI System Manager brings AI assistance and device-management tools together in one application.")
-                            .setPositiveButton("CLOSE", null), lightTheme);
-                    else {
-                        try { startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS)); }
-                        catch (Exception e) { showMessage("Unable to open Android Settings."); }
-                    }
-                })
-                .setNegativeButton("CLOSE", null)
+                .setView(content)
                 .create();
+        close.setOnClickListener(v -> dialog.dismiss());
+        appearance.setOnClickListener(v -> {
+            dialog.dismiss();
+            showThemeDialog();
+        });
+        account.setOnClickListener(v -> {
+            dialog.dismiss();
+            showChatAccountDetails();
+        });
+        device.setOnClickListener(v -> {
+            dialog.dismiss();
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
+            } catch (Exception e) {
+                showMessage("Unable to open Android Settings.");
+            }
+        });
+        about.setOnClickListener(v -> {
+            dialog.dismiss();
+            PAITheme.showDialog(new AlertDialog.Builder(this)
+                    .setTitle("ABOUT P AI SYSTEM MANAGER")
+                    .setMessage("P AI System Manager brings AI assistance and device-management tools together in one application.")
+                    .setPositiveButton("CLOSE", null), lightTheme);
+        });
+
         dialog.show();
         PAITheme.styleDialog(dialog, lightTheme);
-
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(
+                    new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            dialog.getWindow().setLayout(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT);
+        }
     }
 
     // ---------------------------------------------------------------------
