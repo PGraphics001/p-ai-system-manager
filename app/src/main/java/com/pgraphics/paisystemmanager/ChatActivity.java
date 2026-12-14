@@ -912,37 +912,54 @@ public class ChatActivity extends Activity {
         rootLayout.setBackgroundColor(lightTheme
                 ? Color.rgb(246, 249, 253) : Color.rgb(7, 17, 31));
 
-        // P AI chat header: navigation, clear brand identity and new chat.
+        // Calm, compact P AI header with a distinct brand mark and balanced actions.
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(7), dp(5), dp(7), dp(5));
+        header.setBackground(createRoundedBackground(PANEL_COLOR, dp(18),
+                lightTheme ? Color.rgb(222, 230, 240) : Color.rgb(39, 62, 85), dp(1)));
 
         chatHistoryButton = createIconButton("☰", "Open chat history");
         newChatButton = createIconButton("＋", "Start a new chat");
 
+        TextView brandMark = new TextView(this);
+        brandMark.setText("P");
+        brandMark.setTextSize(19);
+        brandMark.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        brandMark.setTextColor(Color.WHITE);
+        brandMark.setGravity(Gravity.CENTER);
+        brandMark.setBackground(createRoundedBackground(ACCENT_COLOR, dp(13),
+                ACCENT_COLOR, 0));
+
         LinearLayout brandBlock = new LinearLayout(this);
         brandBlock.setOrientation(LinearLayout.VERTICAL);
-        brandBlock.setGravity(Gravity.CENTER);
+        brandBlock.setGravity(Gravity.CENTER_VERTICAL);
+        brandBlock.setPadding(dp(10), 0, 0, 0);
+
         TextView title = new TextView(this);
         title.setText("P AI");
-        title.setTextSize(20);
+        title.setTextSize(18);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         title.setTextColor(primaryTextColor);
-        title.setGravity(Gravity.CENTER);
 
         TextView brandSubtitle = new TextView(this);
-        brandSubtitle.setText("PERSONAL AI ASSISTANT");
+        brandSubtitle.setText("SYSTEM MANAGER");
         brandSubtitle.setTextSize(9);
-        brandSubtitle.setLetterSpacing(0.12f);
+        brandSubtitle.setLetterSpacing(0.14f);
         brandSubtitle.setTextColor(secondaryTextColor);
-        brandSubtitle.setGravity(Gravity.CENTER);
+
         brandBlock.addView(title);
         brandBlock.addView(brandSubtitle);
 
-        header.addView(chatHistoryButton, new LinearLayout.LayoutParams(dp(46), dp(48)));
-        header.addView(brandBlock, new LinearLayout.LayoutParams(0, dp(48), 1));
-        header.addView(newChatButton, new LinearLayout.LayoutParams(dp(46), dp(48)));
-        rootLayout.addView(header);
+        header.addView(chatHistoryButton, new LinearLayout.LayoutParams(dp(42), dp(44)));
+        LinearLayout.LayoutParams markParams = new LinearLayout.LayoutParams(dp(34), dp(34));
+        markParams.leftMargin = dp(8);
+        header.addView(brandMark, markParams);
+        header.addView(brandBlock, new LinearLayout.LayoutParams(0, dp(44), 1));
+        header.addView(newChatButton, new LinearLayout.LayoutParams(dp(42), dp(44)));
+        rootLayout.addView(header, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(58)));
 
         statusText = new TextView(this);
         statusText.setText("Starting P AI...");
