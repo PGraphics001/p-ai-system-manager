@@ -28,11 +28,11 @@ public class AuthActivity extends Activity {
 
     private static final String TAG = "PAI_AUTH";
 
-    private static final int BLUE = Color.rgb(35, 145, 255);
-    private static final int CYAN = Color.rgb(95, 238, 255);
-    private static final int BACKGROUND = Color.rgb(4, 65, 190);
-    private static final int WHITE = Color.WHITE;
-    private static final int MUTED = Color.rgb(205, 230, 255);
+    private static final int BLUE = Color.rgb(91, 151, 198);
+    private static final int CYAN = Color.rgb(105, 190, 216);
+    private static final int BACKGROUND = Color.rgb(7, 17, 31);
+    private static final int WHITE = Color.rgb(238, 244, 250);
+    private static final int MUTED = Color.rgb(174, 194, 212);
 
     private static final long STARTUP_ANIMATION_DURATION_MS = 2200L;
     private static final long NO_SESSION_SPLASH_DELAY_MS =
@@ -395,7 +395,7 @@ public class AuthActivity extends Activity {
 
         TextView footer = new TextView(this);
         footer.setText("POWERED BY P GRAPHICS");
-        footer.setTextColor(Color.rgb(205, 230, 255));
+        footer.setTextColor(Color.rgb(174, 194, 212));
         footer.setTextSize(11);
         footer.setGravity(Gravity.CENTER);
 
@@ -459,8 +459,8 @@ public class AuthActivity extends Activity {
 
     private GradientDrawable background(int color, int radius) {
         int topColor = Color.rgb(
-                Math.min(255, Color.red(color) + 18),
-                Math.min(255, Color.green(color) + 22),
+                Math.min(255, Color.red(color) + 7),
+                Math.min(255, Color.green(color) + 9),
                 Math.min(255, Color.blue(color) + 28)
         );
 
