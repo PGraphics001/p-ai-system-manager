@@ -3005,7 +3005,7 @@ public class MainActivity extends Activity {
 
         LinearLayout appearance = addSettingsSection(content, "APPEARANCE");
         addSettingsRow(appearance, "◐", "Chat theme and appearance",
-                "Personalise the P AI chat experience", () -> {
+                "Open chat to choose its appearance", () -> {
                     openChat();
                     Toast.makeText(this,
                             "Open the chat menu to access theme settings.",
@@ -3359,8 +3359,8 @@ public class MainActivity extends Activity {
 
         LinearLayout heading = new LinearLayout(this);
         heading.setOrientation(LinearLayout.VERTICAL);
-        heading.addView(createText("ADVANCED STORAGE", 16, WHITE, true));
-        heading.addView(createText("Space analysis and safe cleanup", 11, MUTED, false));
+        heading.addView(createText("STORAGE MANAGER", 17, WHITE, true));
+        heading.addView(createText("Storage overview and safe cleanup", 11, MUTED, false));
         LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         headingParams.leftMargin = dp(8);
@@ -3385,7 +3385,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         TextView intro = createText(
-                "Review internal storage, understand P AI's own storage footprint, and use Android's file and storage tools for personal files.",
+                "See available space, review P AI's measured storage use and open Android tools for your personal files.",
                 13, WHITE, false);
         intro.setLineSpacing(dp(3), 1.0f);
         intro.setPadding(dp(4), dp(2), dp(4), dp(12));
@@ -3404,20 +3404,28 @@ public class MainActivity extends Activity {
                         + "\nExternal app files: " + formatStorage(appExternalBytes)
                         + "\nThese are separate measured directory groups; cache is not included in private app files. Some Android-managed data may not be included. External app files are separate from internal private files.");
 
-        TextView actionsTitle = createText("SAFE STORAGE ACTIONS", 13, CYAN, true);
+        TextView overviewTitle = createText("STORAGE OVERVIEW", 13, CYAN, true);
+        overviewTitle.setLetterSpacing(0.04f);
+        LinearLayout.LayoutParams overviewTitleParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        overviewTitleParams.topMargin = dp(4);
+        overviewTitleParams.bottomMargin = dp(9);
+        content.addView(overviewTitle, overviewTitleParams);
+
+        TextView actionsTitle = createText("CLEANUP & FILE TOOLS", 13, CYAN, true);
         LinearLayout.LayoutParams actionsTitleParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         actionsTitleParams.topMargin = dp(18);
         actionsTitleParams.bottomMargin = dp(9);
         content.addView(actionsTitle, actionsTitleParams);
 
-        addStorageActionButton(content, "OPEN ANDROID STORAGE SETTINGS",
+        addStorageActionButton(content, "OPEN ANDROID STORAGE",
                 "Let Android show device-wide storage categories and its recommended cleanup options.",
                 v -> openAndroidStorageSettings());
-        addStorageActionButton(content, "ANALYSE A FOLDER FOR LARGE FILES",
+        addStorageActionButton(content, "FIND LARGE FILES IN A FOLDER",
                 "Choose a folder using Android's secure folder picker. P AI reads file names and sizes only, then lists the largest items. Nothing is deleted.",
                 v -> openStorageFileBrowser());
-        addStorageActionButton(content, "CLEAR P AI TEMPORARY CACHE",
+        addStorageActionButton(content, "CLEAR P AI CACHE",
                 "Remove only P AI's temporary cache files. Chat history, account data and personal files are not targeted.",
                 v -> new AlertDialog.Builder(this)
                         .setTitle("Clear P AI temporary cache?")
@@ -3431,7 +3439,7 @@ public class MainActivity extends Activity {
                         .show());
 
         TextView limitation = createText(
-                "ANDROID ACCESS LIMITS\nAndroid controls device-wide app storage details and protected cleanup. P AI cannot silently clear another app's cache or delete your files. Use Android's storage settings for per-app and system cleanup.",
+                "YOUR FILES STAY IN YOUR CONTROL\nP AI only clears its own temporary cache after your confirmation. Folder analysis does not delete anything. Android controls cleanup for other apps and protected system storage.",
                 11, MUTED, false);
         limitation.setLineSpacing(dp(3), 1.0f);
         limitation.setPadding(dp(12), dp(12), dp(12), dp(12));
