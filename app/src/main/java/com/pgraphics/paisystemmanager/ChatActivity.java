@@ -389,27 +389,74 @@ public class ChatActivity extends Activity {
         toolsRowTwo.addView(settings, fourthToolParams);
         panel.addView(toolsRowTwo);
 
+        LinearLayout profileCard = new LinearLayout(this);
+        profileCard.setOrientation(LinearLayout.HORIZONTAL);
+        profileCard.setGravity(Gravity.CENTER_VERTICAL);
+        profileCard.setPadding(dp(12), dp(8), dp(12), dp(8));
+        profileCard.setBackground(createRoundedBackground(
+                lightTheme ? Color.rgb(235, 243, 251) : Color.rgb(17, 38, 62),
+                dp(15), lightTheme ? Color.rgb(211, 225, 239) : Color.rgb(43, 69, 94), dp(1)));
+        TextView avatar = new TextView(this);
+        avatar.setText("P");
+        avatar.setTextSize(18);
+        avatar.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        avatar.setTextColor(lightTheme ? Color.WHITE : Color.rgb(7, 24, 40));
+        avatar.setGravity(Gravity.CENTER);
+        avatar.setBackground(createRoundedBackground(ACCENT_COLOR, dp(28),
+                Color.TRANSPARENT, 0));
+        profileCard.addView(avatar, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        LinearLayout profileText = new LinearLayout(this);
+        profileText.setOrientation(LinearLayout.VERTICAL);
+        profileText.setPadding(dp(11), 0, dp(6), 0);
+        TextView profileName = new TextView(this);
+        profileName.setText("Your P AI account");
+        profileName.setTextSize(14);
+        profileName.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        profileName.setTextColor(primaryTextColor);
+        profileName.setSingleLine(true);
+        profileName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        profileText.addView(profileName);
+        TextView profileSubtitle = new TextView(this);
+        profileSubtitle.setText("Account and profile details");
+        profileSubtitle.setTextSize(11);
+        profileSubtitle.setTextColor(secondaryTextColor);
+        profileText.addView(profileSubtitle);
+        profileCard.addView(profileText, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        TextView profileArrow = new TextView(this);
+        profileArrow.setText("›");
+        profileArrow.setTextSize(25);
+        profileArrow.setTextColor(ACCENT_COLOR);
+        profileCard.addView(profileArrow);
+        LinearLayout.LayoutParams profileParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(64));
+        profileParams.topMargin = dp(3);
+        panel.addView(profileCard, profileParams);
+        profileCard.setOnClickListener(v -> showChatAccountDetails());
+
         LinearLayout footer = new LinearLayout(this);
         footer.setOrientation(LinearLayout.HORIZONTAL);
         footer.setGravity(Gravity.CENTER_VERTICAL);
         TextView footerLabel = new TextView(this);
         footerLabel.setText("P AI  •  Personal assistant");
-        footerLabel.setTextSize(12);
+        footerLabel.setTextSize(11);
         footerLabel.setTextColor(secondaryTextColor);
-        footer.addView(footerLabel, new LinearLayout.LayoutParams(0, dp(42), 1));
-        Button theme = createDrawerButton("◐");
+        footer.addView(footerLabel, new LinearLayout.LayoutParams(0, dp(36), 1));
+        Button theme = createDrawerButton("◐  Theme");
+        theme.setTextSize(12);
         theme.setGravity(Gravity.CENTER);
-        theme.setMinWidth(dp(42));
-        theme.setMinHeight(dp(40));
-        Button logout = createDrawerButton("↪");
+        theme.setMinWidth(dp(94));
+        theme.setMinHeight(dp(36));
+        Button logout = createDrawerButton("↪  Sign out");
+        logout.setTextSize(12);
         logout.setGravity(Gravity.CENTER);
-        logout.setMinWidth(dp(42));
-        logout.setMinHeight(dp(40));
+        logout.setMinWidth(dp(100));
+        logout.setMinHeight(dp(36));
         footer.addView(theme);
         footer.addView(logout);
         LinearLayout.LayoutParams footerParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(44));
-        footerParams.topMargin = dp(4);
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(38));
+        footerParams.topMargin = dp(5);
         panel.addView(footer, footerParams);
 
         AlertDialog drawer = new AlertDialog.Builder(this).create();
@@ -445,6 +492,27 @@ public class ChatActivity extends Activity {
                     .setPositiveButton("OK", null), lightTheme);
         });
         drawer.show();
+    }
+
+    private void showChatAccountDetails() {
+        AuthSessionManager.getInstance(this).getSavedAccount(result -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (result == null || !result.success) {
+                showMessage(result == null || result.message == null
+                        ? "Account details are currently unavailable." : result.message);
+                return;
+            }
+            String name = result.fullName == null || result.fullName.trim().isEmpty()
+                    ? "Name not provided" : result.fullName.trim();
+            String email = result.email == null || result.email.trim().isEmpty()
+                    ? "Email not available" : result.email.trim();
+            new AlertDialog.Builder(this)
+                    .setTitle("P AI ACCOUNT")
+                    .setMessage(name + "\\n" + email
+                            + "\\n\\nYour sign-in session is stored securely on this device.")
+                    .setPositiveButton("Close", null)
+                    .show();
+        });
     }
 
     private void showSearchChatsDialog() {
