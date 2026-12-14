@@ -1133,14 +1133,15 @@ public class ChatActivity extends Activity {
         messageCard.setOrientation(LinearLayout.VERTICAL);
 
         if (isUser) {
-            // ChatGPT-style user message: a rounded, tinted message bubble.
-            messageCard.setPadding(dp(13), dp(10), dp(13), dp(8));
+            // User messages use a calm, softly tinted bubble aligned to the right.
+            messageCard.setPadding(dp(14), dp(10), dp(14), dp(7));
             messageCard.setBackground(createRoundedBackground(
                     USER_BUBBLE_COLOR, dp(19), USER_BUBBLE_COLOR, 0));
         } else if (isAssistant) {
-            // Assistant replies sit directly on the chat screen background.
-            messageCard.setPadding(0, dp(2), 0, dp(2));
-            messageCard.setBackgroundColor(Color.TRANSPARENT);
+            // Give P AI replies a quiet surface so longer answers are easier to follow.
+            messageCard.setPadding(dp(12), dp(9), dp(12), dp(5));
+            messageCard.setBackground(createRoundedBackground(PANEL_COLOR, dp(17),
+                    lightTheme ? Color.rgb(225, 232, 241) : Color.rgb(34, 57, 79), dp(1)));
         } else {
             messageCard.setPadding(dp(13), dp(10), dp(13), dp(8));
             int systemColor = Color.rgb(24, 50, 78);
@@ -1148,27 +1149,29 @@ public class ChatActivity extends Activity {
                     systemColor, dp(19), systemColor, 0));
         }
 
-        // Do not repeat sender labels on normal user and assistant turns.
-        if (!isUser && !isAssistant) {
+        // Keep P AI identity visible without repeating labels on user messages.
+        if (isAssistant || (!isUser && !isAssistant)) {
             TextView senderView = new TextView(this);
-            senderView.setText(sender == null ? "System" : sender);
-            senderView.setTextSize(12);
+            senderView.setText(isAssistant ? "P AI" : (sender == null ? "System" : sender));
+            senderView.setTextSize(11);
             senderView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-            senderView.setTextColor(secondaryTextColor);
+            senderView.setLetterSpacing(0.04f);
+            senderView.setTextColor(isAssistant ? ACCENT_COLOR : secondaryTextColor);
+            senderView.setPadding(0, 0, 0, dp(2));
             messageCard.addView(senderView);
         }
 
         TextView messageView = new TextView(this);
         messageView.setText(message == null ? "" : message);
-        messageView.setTextSize(15);
+        messageView.setTextSize(15.5f);
         messageView.setTextColor(primaryTextColor);
         messageView.setTextIsSelectable(true);
         messageView.setIncludeFontPadding(true);
         messageView.setGravity(Gravity.TOP | Gravity.START);
         messageView.setHorizontallyScrolling(false);
         messageView.setSingleLine(false);
-        messageView.setLineSpacing(dp(3), 1.12f);
-        messageView.setPadding(0, dp(8), 0, dp(8));
+        messageView.setLineSpacing(dp(4), 1.13f);
+        messageView.setPadding(0, dp(4), 0, dp(7));
 
         // Use a deterministic bubble width and let the TextView measure its
         // full natural height. This prevents user-message lines being clipped
@@ -1223,7 +1226,7 @@ public class ChatActivity extends Activity {
                 isAssistant ? LinearLayout.LayoutParams.MATCH_PARENT
                         : LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
-        cardParams.setMargins(dp(2), dp(5), dp(2), dp(5));
+        cardParams.setMargins(dp(2), dp(7), dp(2), dp(7));
         messageRow.addView(messageCard, cardParams);
 
         LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
