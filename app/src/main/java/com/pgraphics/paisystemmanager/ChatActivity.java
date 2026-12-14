@@ -592,27 +592,39 @@ public class ChatActivity extends Activity {
         rootLayout = new LinearLayout(this);
         rootLayout.setOrientation(LinearLayout.VERTICAL);
         rootLayout.setPadding(dp(12), dp(8), dp(12), dp(8));
-        rootLayout.setBackground(lightTheme ? new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.rgb(235, 245, 255), Color.rgb(216, 233, 252)}) : PAITheme.createTechBackground());
+        rootLayout.setBackgroundColor(lightTheme
+                ? Color.rgb(246, 249, 253) : Color.rgb(7, 17, 31));
 
-        // Compact ChatGPT-style header: history on the left, brand in the
-        // centre, and the new-chat compose icon on the right.
+        // P AI chat header: navigation, clear brand identity and new chat.
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
 
         chatHistoryButton = createIconButton("☰", "Open chat history");
-        newChatButton = createIconButton("✎", "Start a new chat");
+        newChatButton = createIconButton("＋", "Start a new chat");
 
+        LinearLayout brandBlock = new LinearLayout(this);
+        brandBlock.setOrientation(LinearLayout.VERTICAL);
+        brandBlock.setGravity(Gravity.CENTER);
         TextView title = new TextView(this);
         title.setText("P AI");
-        title.setTextSize(21);
+        title.setTextSize(20);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         title.setTextColor(primaryTextColor);
         title.setGravity(Gravity.CENTER);
 
-        header.addView(chatHistoryButton, new LinearLayout.LayoutParams(dp(46), dp(44)));
-        header.addView(title, new LinearLayout.LayoutParams(0, dp(44), 1));
-        header.addView(newChatButton, new LinearLayout.LayoutParams(dp(46), dp(44)));
+        TextView brandSubtitle = new TextView(this);
+        brandSubtitle.setText("PERSONAL AI ASSISTANT");
+        brandSubtitle.setTextSize(9);
+        brandSubtitle.setLetterSpacing(0.12f);
+        brandSubtitle.setTextColor(secondaryTextColor);
+        brandSubtitle.setGravity(Gravity.CENTER);
+        brandBlock.addView(title);
+        brandBlock.addView(brandSubtitle);
+
+        header.addView(chatHistoryButton, new LinearLayout.LayoutParams(dp(46), dp(48)));
+        header.addView(brandBlock, new LinearLayout.LayoutParams(0, dp(48), 1));
+        header.addView(newChatButton, new LinearLayout.LayoutParams(dp(46), dp(48)));
         rootLayout.addView(header);
 
         statusText = new TextView(this);
@@ -649,8 +661,8 @@ public class ChatActivity extends Activity {
         composer.setOrientation(LinearLayout.HORIZONTAL);
         composer.setGravity(Gravity.CENTER_VERTICAL);
         composer.setPadding(dp(7), dp(4), dp(6), dp(4));
-        composer.setBackground(createRoundedBackground(PANEL_COLOR, dp(28),
-                Color.rgb(78, 175, 235), dp(1)));
+        composer.setBackground(createRoundedBackground(PANEL_COLOR, dp(26),
+                lightTheme ? Color.rgb(220, 228, 238) : Color.rgb(55, 78, 101), dp(1)));
 
         messageInput = new EditText(this);
         messageInput.setHint("Message P AI");
