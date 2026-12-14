@@ -3173,11 +3173,7 @@ public class MainActivity extends Activity {
             sessionManager = AuthSessionManager.getInstance(this);
         }
 
-        Toast.makeText(
-                this,
-                "Loading account details...",
-                Toast.LENGTH_SHORT
-        ).show();
+        Toast.makeText(this, "Loading account details...", Toast.LENGTH_SHORT).show();
 
         sessionManager.getSavedAccount(result -> {
             if (isFinishing() || isDestroyed()) return;
@@ -3192,32 +3188,124 @@ public class MainActivity extends Activity {
                 return;
             }
 
-            String displayName = result.fullName == null
-                    || result.fullName.trim().isEmpty()
-                    ? "Not provided"
-                    : result.fullName;
+            String displayName = result.fullName == null || result.fullName.trim().isEmpty()
+                    ? "Not provided" : result.fullName.trim();
+            String displayEmail = result.email == null || result.email.trim().isEmpty()
+                    ? "Not available" : result.email.trim();
 
-            String displayEmail = result.email == null
-                    || result.email.trim().isEmpty()
-                    ? "Not available"
-                    : result.email;
+            LinearLayout accountContent = new LinearLayout(this);
+            accountContent.setOrientation(LinearLayout.VERTICAL);
+            accountContent.setPadding(dp(20), dp(12), dp(20), dp(8));
+
+            LinearLayout identityCard = new LinearLayout(this);
+            identityCard.setOrientation(LinearLayout.HORIZONTAL);
+            identityCard.setGravity(Gravity.CENTER_VERTICAL);
+            identityCard.setPadding(dp(16), dp(16), dp(16), dp(16));
+            GradientDrawable identityBackground = new GradientDrawable();
+            identityBackground.setColor(PANEL);
+            identityBackground.setCornerRadius(dp(18));
+            identityBackground.setStroke(dp(1), Color.argb(75, CYAN));
+            identityCard.setBackground(identityBackground);
+
+            TextView avatar = new TextView(this);
+            String initial = "Not provided".equals(displayName)
+                    ? "P" : displayName.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
+            avatar.setText(initial);
+            avatar.setTextColor(WHITE);
+            avatar.setTextSize(22);
+            avatar.setTypeface(null, android.graphics.Typeface.BOLD);
+            avatar.setGravity(Gravity.CENTER);
+            GradientDrawable avatarBackground = new GradientDrawable();
+            avatarBackground.setColor(Color.rgb(38, 77, 105));
+            avatarBackground.setShape(GradientDrawable.OVAL);
+            avatar.setBackground(avatarBackground);
+            identityCard.addView(avatar, new LinearLayout.LayoutParams(dp(52), dp(52)));
+
+            LinearLayout identityText = new LinearLayout(this);
+            identityText.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams identityTextParams = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            identityTextParams.leftMargin = dp(14);
+            identityCard.addView(identityText, identityTextParams);
+
+            TextView nameView = new TextView(this);
+            nameView.setText(displayName);
+            nameView.setTextColor(WHITE);
+            nameView.setTextSize(17);
+            nameView.setTypeface(null, android.graphics.Typeface.BOLD);
+            identityText.addView(nameView);
+
+            TextView signedInView = new TextView(this);
+            signedInView.setText("SIGNED IN");
+            signedInView.setTextColor(CYAN);
+            signedInView.setTextSize(11);
+            signedInView.setLetterSpacing(0.08f);
+            LinearLayout.LayoutParams signedInParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            signedInParams.topMargin = dp(5);
+            identityText.addView(signedInView, signedInParams);
+
+            accountContent.addView(identityCard);
+
+            TextView detailsHeading = new TextView(this);
+            detailsHeading.setText("ACCOUNT DETAILS");
+            detailsHeading.setTextColor(MUTED);
+            detailsHeading.setTextSize(11);
+            detailsHeading.setLetterSpacing(0.09f);
+            LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            headingParams.topMargin = dp(22);
+            headingParams.bottomMargin = dp(8);
+            accountContent.addView(detailsHeading, headingParams);
+
+            addAccountDetailRow(accountContent, "Full name", displayName);
+            addAccountDetailRow(accountContent, "Email address", displayEmail);
+            addAccountDetailRow(accountContent, "Session status", "Active on this device");
+
+            TextView securityNote = new TextView(this);
+            securityNote.setText("Your sign-in session is stored using P AI's encrypted session storage. You can sign out at any time.");
+            securityNote.setTextColor(MUTED);
+            securityNote.setTextSize(12);
+            securityNote.setLineSpacing(dp(3), 1f);
+            LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            noteParams.topMargin = dp(14);
+            accountContent.addView(securityNote, noteParams);
 
             AlertDialog dialog = new AlertDialog.Builder(this)
-                    .setTitle("Account Settings")
-                    .setMessage(
-                            "ACCOUNT INFORMATION\n\n"
-                                    + "Name: " + displayName
-                                    + "\nEmail: " + displayEmail
-                                    + "\nStatus: Signed in"
-                                    + "\n\nYour account is protected by P AI's encrypted session storage."
-                    )
+                    .setTitle("Account")
+                    .setView(accountContent)
                     .setNegativeButton("Close", null)
-                    .setPositiveButton("Log Out", (clickedDialog, which) ->
-                            showLogoutNotice())
+                    .setPositiveButton("Log out", (clickedDialog, which) -> showLogoutNotice())
                     .create();
             dialog.show();
             PAITheme.styleDialog(dialog, false);
         });
+    }
+
+    private void addAccountDetailRow(LinearLayout parent, String label, String value) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(0, dp(9), 0, dp(9));
+
+        TextView labelView = new TextView(this);
+        labelView.setText(label);
+        labelView.setTextColor(MUTED);
+        labelView.setTextSize(11);
+        row.addView(labelView);
+
+        TextView valueView = new TextView(this);
+        valueView.setText(value);
+        valueView.setTextColor(WHITE);
+        valueView.setTextSize(14);
+        valueView.setTextIsSelectable(true);
+        LinearLayout.LayoutParams valueParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        valueParams.topMargin = dp(3);
+        row.addView(valueView, valueParams);
+
+        parent.addView(row, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     // =========================================================
