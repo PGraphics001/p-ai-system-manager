@@ -1854,7 +1854,7 @@ public class MainActivity extends Activity {
         LinearLayout heading = new LinearLayout(this);
         heading.setOrientation(LinearLayout.VERTICAL);
         TextView title = createText("DEVICE MANAGER", 17, WHITE, true);
-        TextView subtitle = createText("P AI system overview", 11, MUTED, false);
+        TextView subtitle = createText("Your phone at a glance", 11, MUTED, false);
         heading.addView(title);
         heading.addView(subtitle);
         LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(
@@ -1887,7 +1887,7 @@ public class MainActivity extends Activity {
         ));
 
         TextView intro = createText(
-                "Monitor your phone's hardware and software information from one place.",
+                "A clear overview of your phone, its resources and current system status.",
                 13, WHITE, false
         );
         intro.setPadding(dp(4), dp(2), dp(4), dp(14));
@@ -2027,6 +2027,7 @@ public class MainActivity extends Activity {
         top.addView(createIconTile(icon, CYAN, 36),
                 new LinearLayout.LayoutParams(dp(36), dp(36)));
         TextView title = createText(heading, 13, CYAN, true);
+        title.setLetterSpacing(0.04f);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1
         );
@@ -2141,8 +2142,10 @@ public class MainActivity extends Activity {
 
         LinearLayout heading = new LinearLayout(this);
         heading.setOrientation(LinearLayout.VERTICAL);
-        heading.addView(createText("MAINTENANCE DASHBOARD", 16, WHITE, true));
-        heading.addView(createText("Device health and system care", 11, MUTED, false));
+        TextView maintenanceHeading = createText("MAINTENANCE CENTRE", 17, WHITE, true);
+        maintenanceHeading.setLetterSpacing(0.015f);
+        heading.addView(maintenanceHeading);
+        heading.addView(createText("Device care and system insights", 11, MUTED, false));
         LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         headingParams.leftMargin = dp(8);
@@ -2168,7 +2171,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         TextView intro = createText(
-                "P AI monitors key device resources, highlights conditions that may need attention, and guides you to safe maintenance controls.",
+                "Review device health, understand resource usage and use safe maintenance tools. P AI only reports readings Android makes available.",
                 13, WHITE, false);
         intro.setLineSpacing(dp(3), 1.0f);
         intro.setPadding(dp(4), dp(2), dp(4), dp(14));
@@ -2612,7 +2615,7 @@ public class MainActivity extends Activity {
         historyPanelParams.topMargin = dp(12);
         content.addView(historyPanel, historyPanelParams);
 
-        TextView readingsTitle = createText("LIVE DEVICE READINGS", 13, CYAN, true);
+        TextView readingsTitle = createText("DEVICE STATUS", 13, CYAN, true);
         LinearLayout.LayoutParams sectionParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         sectionParams.topMargin = dp(20);
@@ -2626,7 +2629,7 @@ public class MainActivity extends Activity {
         addDeviceManagerCard(content, "⌁", "NETWORK STATUS", networkDetails);
         addDeviceManagerCard(content, "◉", "POWER & THERMAL", powerDetails);
 
-        TextView diagnosticsTitle = createText("SMART DIAGNOSTICS", 13, CYAN, true);
+        TextView diagnosticsTitle = createText("HEALTH INSIGHTS", 13, CYAN, true);
         LinearLayout.LayoutParams diagnosticsParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         diagnosticsParams.topMargin = dp(8);
@@ -2644,7 +2647,7 @@ public class MainActivity extends Activity {
             content.addView(diagnostic, diagnosticParams);
         }
 
-        TextView maintenanceTitle = createText("SAFE MAINTENANCE", 13, CYAN, true);
+        TextView maintenanceTitle = createText("MAINTENANCE TOOLS", 13, CYAN, true);
         LinearLayout.LayoutParams maintenanceTitleParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         maintenanceTitleParams.topMargin = dp(8);
