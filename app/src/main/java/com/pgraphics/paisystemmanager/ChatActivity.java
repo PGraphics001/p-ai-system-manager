@@ -260,6 +260,22 @@ public class ChatActivity extends Activity {
         return new SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(new Date(timestamp));
     }
 
+    private String conversationPreview(JSONObject conversation) {
+        JSONArray messages = conversation == null ? null : conversation.optJSONArray("messages");
+        if (messages == null || messages.length() == 0) return "No messages yet";
+        for (int i = messages.length() - 1; i >= 0; i--) {
+            JSONObject message = messages.optJSONObject(i);
+            if (message == null) continue;
+            String body = message.optString("message", "").trim();
+            if (body.isEmpty()) continue;
+            String sender = message.optString("sender", "");
+            String prefix = "You".equalsIgnoreCase(sender) ? "You: " : "P AI: ";
+            body = body.replaceAll("\\s+", " ");
+            return prefix + body;
+        }
+        return "No messages yet";
+    }
+
     private void showChatDrawer() {
         final int drawerBackground = lightTheme
                 ? Color.rgb(247, 250, 253) : Color.rgb(10, 20, 33);
@@ -327,21 +343,68 @@ public class ChatActivity extends Activity {
             for (JSONObject item : group.getValue()) {
                 String id = item.optString("id", "");
                 String title = item.optString("title", "New chat");
-                Button row = createDrawerButton(
-                        (id.equals(activeConversationId) ? "●  " : "   ") + title);
-                row.setTextSize(13);
-                row.setMinHeight(dp(43));
+                boolean isActive = id.equals(activeConversationId);
+
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(dp(11), dp(7), dp(10), dp(7));
                 row.setBackground(createRoundedBackground(
-                        id.equals(activeConversationId)
+                        isActive
                                 ? (lightTheme ? Color.rgb(225, 239, 251) : Color.rgb(24, 52, 77))
                                 : drawerBackground,
-                        dp(9), Color.TRANSPARENT, 0));
+                        dp(11), isActive
+                                ? (lightTheme ? Color.rgb(190, 215, 237) : Color.rgb(48, 83, 112))
+                                : Color.TRANSPARENT, isActive ? dp(1) : 0));
+
+                View activeMarker = new View(this);
+                activeMarker.setBackground(createRoundedBackground(
+                        isActive ? ACCENT_COLOR : Color.TRANSPARENT, dp(3),
+                        Color.TRANSPARENT, 0));
+                LinearLayout.LayoutParams markerParams = new LinearLayout.LayoutParams(dp(3), dp(34));
+                markerParams.rightMargin = dp(10);
+                row.addView(activeMarker, markerParams);
+
+                LinearLayout details = new LinearLayout(this);
+                details.setOrientation(LinearLayout.VERTICAL);
+                details.setGravity(Gravity.CENTER_VERTICAL);
+                TextView titleView = new TextView(this);
+                titleView.setText(title);
+                titleView.setTextSize(13);
+                titleView.setTypeface(Typeface.DEFAULT, isActive ? Typeface.BOLD : Typeface.NORMAL);
+                titleView.setTextColor(primaryTextColor);
+                titleView.setSingleLine(true);
+                titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                details.addView(titleView);
+
+                TextView previewView = new TextView(this);
+                previewView.setText(conversationPreview(item));
+                previewView.setTextSize(11);
+                previewView.setTextColor(secondaryTextColor);
+                previewView.setSingleLine(true);
+                previewView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                previewParams.topMargin = dp(3);
+                details.addView(previewView, previewParams);
+                row.addView(details, new LinearLayout.LayoutParams(0, dp(42), 1));
+
+                TextView arrow = new TextView(this);
+                arrow.setText("›");
+                arrow.setTextSize(22);
+                arrow.setTextColor(isActive ? ACCENT_COLOR : secondaryTextColor);
+                arrow.setGravity(Gravity.CENTER);
+                row.addView(arrow, new LinearLayout.LayoutParams(dp(20), dp(38)));
+
+                LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(60));
+                rowParams.setMargins(0, 0, 0, dp(5));
+                historyList.addView(row, rowParams);
                 row.setOnClickListener(v -> {
                     Object drawerTag = v.getTag();
                     if (drawerTag instanceof AlertDialog) ((AlertDialog) drawerTag).dismiss();
                     showConversationOptions(id);
                 });
-                historyList.addView(row);
             }
         }
         if (grouped.isEmpty()) {
