@@ -157,6 +157,7 @@ public class ChatActivity extends Activity {
     private SharedPreferences themePreferences;
     private String themeMode = "dark";
     private boolean lightTheme = false;
+    private boolean signingOutFromDrawer = false;
     private int primaryTextColor = Color.WHITE;
     private int secondaryTextColor = Color.rgb(190, 205, 225);
 
@@ -553,13 +554,34 @@ public class ChatActivity extends Activity {
         logout.setOnClickListener(v -> {
             drawer.dismiss();
             PAITheme.showDialog(new AlertDialog.Builder(this)
-                    .setTitle("LOG OUT")
-                    .setMessage("Sign-out will be connected to the existing authentication session manager after its exact sign-out method is verified. Your saved chats will remain on this device.")
-                    .setPositiveButton("OK", null), lightTheme);
+                    .setTitle("SIGN OUT OF P AI")
+                    .setMessage("Are you sure you want to sign out? Your saved conversations will remain on this device.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Sign out", (dialog, which) -> signOutFromChatDrawer()),
+                    lightTheme);
         });
         drawer.show();
     }
 
+    private void signOutFromChatDrawer() {
+        if (signingOutFromDrawer) return;
+        signingOutFromDrawer = true;
+        Toast.makeText(this, "Signing out securely...", Toast.LENGTH_SHORT).show();
+
+        AuthSessionManager.getInstance(this).signOut(result -> {
+            if (isFinishing() || isDestroyed()) return;
+
+            String message = result != null && result.success
+                    ? "You have been signed out."
+                    : "Your local session has been cleared. Please sign in again.";
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+
+            Intent intent = new Intent(this, AuthActivity.class);
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(intent);
+            finish();
+        });
+    }
     private void showChatAccountDetails() {
         AuthSessionManager.getInstance(this).getSavedAccount(result -> {
             if (isFinishing() || isDestroyed()) return;
