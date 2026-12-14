@@ -126,6 +126,9 @@ public class ChatActivity extends Activity {
     private ScrollView chatScroll;
     private EditText messageInput;
     private TextView statusText;
+    private android.widget.ProgressBar statusProgress;
+    private Button retryButton;
+    private String lastFailedQuestion;
     private Button sendButton;
     private Button voiceButton;
     private Button newChatButton;
@@ -961,13 +964,48 @@ public class ChatActivity extends Activity {
         rootLayout.addView(header, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(58)));
 
+        LinearLayout statusRow = new LinearLayout(this);
+        statusRow.setOrientation(LinearLayout.HORIZONTAL);
+        statusRow.setGravity(Gravity.CENTER);
+        statusRow.setPadding(dp(12), dp(1), dp(12), dp(7));
+
+        statusProgress = new android.widget.ProgressBar(this, null,
+                android.R.attr.progressBarStyleSmall);
+        statusProgress.setIndeterminate(true);
+        statusProgress.setIndeterminateTintList(
+                android.content.res.ColorStateList.valueOf(ACCENT_COLOR));
+        statusProgress.setVisibility(View.GONE);
+        LinearLayout.LayoutParams progressParams =
+                new LinearLayout.LayoutParams(dp(15), dp(15));
+        progressParams.rightMargin = dp(7);
+        statusRow.addView(statusProgress, progressParams);
+
         statusText = new TextView(this);
         statusText.setText("Starting P AI...");
         statusText.setTextSize(12);
         statusText.setTextColor(secondaryTextColor);
-        statusText.setGravity(Gravity.CENTER);
-        statusText.setPadding(0, dp(1), 0, dp(7));
-        rootLayout.addView(statusText, new LinearLayout.LayoutParams(
+        statusText.setGravity(Gravity.CENTER_VERTICAL);
+        statusText.setSingleLine(true);
+        statusRow.addView(statusText, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+
+        retryButton = new Button(this);
+        retryButton.setText("RETRY");
+        retryButton.setTextSize(10);
+        retryButton.setAllCaps(true);
+        retryButton.setTextColor(ACCENT_COLOR);
+        retryButton.setMinWidth(0);
+        retryButton.setMinHeight(0);
+        retryButton.setPadding(dp(10), 0, dp(10), 0);
+        retryButton.setBackground(createRoundedBackground(PANEL_COLOR, dp(14),
+                lightTheme ? Color.rgb(210, 224, 239) : Color.rgb(43, 66, 88), dp(1)));
+        retryButton.setVisibility(View.GONE);
+        retryButton.setContentDescription("Retry the last failed message");
+        retryButton.setOnClickListener(v -> retryLastMessage());
+        statusRow.addView(retryButton, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(30)));
+
+        rootLayout.addView(statusRow, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
 
@@ -1618,9 +1656,38 @@ public class ChatActivity extends Activity {
     // ---------------------------------------------------------------------
 
     private void updateStatus(String message) {
-        if (!isActivityDestroyed && statusText != null) {
-            statusText.setText(message);
+        if (isActivityDestroyed || statusText == null) return;
+
+        String safeMessage = message == null ? "" : message;
+        statusText.setText(safeMessage);
+
+        String lowerMessage = safeMessage.toLowerCase(Locale.ROOT);
+        boolean isBusy = lowerMessage.contains("thinking")
+                || lowerMessage.contains("preparing response");
+        if (statusProgress != null) {
+            statusProgress.setVisibility(isBusy ? View.VISIBLE : View.GONE);
         }
+
+        if (retryButton != null) {
+            boolean canRetry = lastFailedQuestion != null
+                    && !lastFailedQuestion.trim().isEmpty()
+                    && lowerMessage.contains("failed");
+            retryButton.setVisibility(canRetry ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void retryLastMessage() {
+        if (isActivityDestroyed || requestInProgress
+                || lastFailedQuestion == null || lastFailedQuestion.trim().isEmpty()) {
+            return;
+        }
+
+        String question = lastFailedQuestion;
+        lastFailedQuestion = null;
+        if (retryButton != null) retryButton.setVisibility(View.GONE);
+        messageInput.setText(question);
+        messageInput.setSelection(messageInput.getText().length());
+        sendMessage();
     }
 
     private int dp(float value) {
@@ -2920,6 +2987,8 @@ public class ChatActivity extends Activity {
         messageInput.setText("");
         addChatMessage("You", question);
 
+        lastFailedQuestion = null;
+        if (retryButton != null) retryButton.setVisibility(View.GONE);
         requestInProgress = true;
         sendButton.setEnabled(false);
         sendButton.setText("…");
@@ -2937,11 +3006,12 @@ public class ChatActivity extends Activity {
             );
         } catch (Exception e) {
             requestInProgress = false;
+            lastFailedQuestion = question;
             restoreSendButton();
 
             addChatMessage(
                     "System",
-                    "P AI could not start the request. Please try again."
+                    "P AI could not start the request. You can tap RETRY above to try again."
             );
 
             updateStatus("Unable to start AI request.");
@@ -3047,6 +3117,7 @@ public class ChatActivity extends Activity {
                 }
 
                 addChatMessage("P AI", reply);
+                lastFailedQuestion = null;
                 updateStatus("Ready");
                 requestInProgress = false;
                 restoreSendButton();
@@ -3070,9 +3141,11 @@ public class ChatActivity extends Activity {
                     return;
                 }
 
+                lastFailedQuestion = question;
                 addChatMessage(
                         "System",
                         "I couldn't get a response: " + displayError
+                                + "\nTap RETRY above to send this message again."
                 );
 
                 updateStatus("Connection failed");
