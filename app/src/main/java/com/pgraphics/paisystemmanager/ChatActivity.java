@@ -1492,6 +1492,7 @@ public class ChatActivity extends Activity {
             showMessage("Please wait for P AI to finish the current response.");
             return;
         }
+        clearFailedRequest();
         stopCurrentSpeech();
         createConversationRecord("New chat");
         chatContainer.removeAllViews();
@@ -1552,6 +1553,7 @@ public class ChatActivity extends Activity {
         if (requestInProgress) return;
         JSONObject selected = findConversation(conversationId);
         if (selected == null) return;
+        clearFailedRequest();
         stopCurrentSpeech();
         activeConversationId = conversationId;
         loadActiveConversationMessages();
@@ -1636,6 +1638,7 @@ public class ChatActivity extends Activity {
         boolean deletingActive = conversationId.equals(activeConversationId);
         conversations.remove(removeIndex);
         if (deletingActive) {
+            clearFailedRequest();
             if (conversations.length() == 0) {
                 createConversationRecord("New chat");
             } else {
@@ -1654,6 +1657,13 @@ public class ChatActivity extends Activity {
     // ---------------------------------------------------------------------
     // Status and utility methods
     // ---------------------------------------------------------------------
+
+    private void clearFailedRequest() {
+        lastFailedQuestion = null;
+        if (retryButton != null) {
+            retryButton.setVisibility(View.GONE);
+        }
+    }
 
     private void updateStatus(String message) {
         if (isActivityDestroyed || statusText == null) return;
