@@ -3145,7 +3145,7 @@ public class ChatActivity extends Activity {
                         "An unexpected connection error occurred.";
             }
 
-            final String displayError = errorMessage;
+            final String displayError = getFriendlyAIErrorMessage(e);
 
             runOnUiThread(() -> {
                 if (isActivityDestroyed) {
@@ -3171,6 +3171,39 @@ public class ChatActivity extends Activity {
         }
     }
 
+    /** Converts technical request failures into clear, actionable chat messages. */
+    private String getFriendlyAIErrorMessage(Exception exception) {
+        if (exception instanceof java.net.UnknownHostException) {
+            return "P AI could not reach the internet. Check your connection and try again.";
+        }
+        if (exception instanceof java.net.SocketTimeoutException) {
+            return "The AI service took too long to respond. Please try again.";
+        }
+        if (exception instanceof java.net.ConnectException) {
+            return "P AI could not connect to the AI service. Please try again shortly.";
+        }
+        if (exception instanceof javax.net.ssl.SSLException) {
+            return "A secure connection could not be established. Check your connection and try again.";
+        }
+
+        String message = exception == null ? "" : exception.getMessage();
+        if (message != null && message.startsWith("Server error (")) {
+            int start = "Server error (".length();
+            int end = message.indexOf(')', start);
+            if (end > start) {
+                try {
+                    int statusCode = Integer.parseInt(message.substring(start, end));
+                    if (statusCode == 401) return "Your P AI session may have expired. Please sign in again.";
+                    if (statusCode == 403) return "P AI could not authorize this request. Please sign in again.";
+                    if (statusCode == 429) return "P AI is receiving too many requests. Please wait a moment and retry.";
+                    if (statusCode >= 500) return "The AI service is temporarily unavailable. Please try again shortly.";
+                } catch (NumberFormatException ignored) {
+                    // Use the safe generic message below.
+                }
+            }
+        }
+        return "P AI couldn't complete your request. Please try again.";
+    }
     private String readResponse(InputStream inputStream) throws Exception {
         StringBuilder responseBuilder = new StringBuilder();
 
