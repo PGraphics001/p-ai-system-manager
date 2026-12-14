@@ -3953,19 +3953,23 @@ public class MainActivity extends Activity {
         GradientDrawable drawable =
                 new GradientDrawable();
 
-        int[] gradientColors = backgroundColor == PANEL_LIGHT
-                ? new int[] {PANEL_LIGHT, BLUE}
-                : new int[] {PANEL, PANEL_LIGHT};
-        drawable.setOrientation(GradientDrawable.Orientation.TL_BR);
-        drawable.setColors(gradientColors);
+        // Calm, solid surfaces keep the interface readable and reduce visual glare.
+        drawable.setColor(backgroundColor);
 
         drawable.setCornerRadius(
                 dp(radius)
         );
 
+        // Retain a subtle outline without the bright neon borders used previously.
+        int softStroke = Color.argb(
+                62,
+                Color.red(strokeColor),
+                Color.green(strokeColor),
+                Color.blue(strokeColor)
+        );
         drawable.setStroke(
                 dp(1),
-                strokeColor
+                softStroke
         );
 
         return drawable;
