@@ -271,12 +271,23 @@ public class ChatActivity extends Activity {
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout brandBlock = new LinearLayout(this);
+        brandBlock.setOrientation(LinearLayout.VERTICAL);
+        brandBlock.setGravity(Gravity.CENTER_VERTICAL);
         TextView brand = new TextView(this);
         brand.setText("P AI");
-        brand.setTextSize(23);
+        brand.setTextSize(24);
         brand.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         brand.setTextColor(primaryTextColor);
-        header.addView(brand, new LinearLayout.LayoutParams(0, dp(52), 1));
+        brandBlock.addView(brand);
+        TextView brandSubtitle = new TextView(this);
+        brandSubtitle.setText("SYSTEM MANAGER");
+        brandSubtitle.setTextSize(10);
+        brandSubtitle.setLetterSpacing(0.14f);
+        brandSubtitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        brandSubtitle.setTextColor(ACCENT_COLOR);
+        brandBlock.addView(brandSubtitle);
+        header.addView(brandBlock, new LinearLayout.LayoutParams(0, dp(58), 1));
 
         Button searchChats = createDrawerButton("⌕  Search");
         searchChats.setTextSize(13);
@@ -408,7 +419,9 @@ public class ChatActivity extends Activity {
             if (drawer.getWindow() != null) {
                 android.view.Window window = drawer.getWindow();
                 window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
-                window.setLayout((int) (getResources().getDisplayMetrics().widthPixels * 0.88f),
+                // Use the full available phone width so the drawer matches the approved
+                // edge-to-edge navigation layout and its controls do not feel cramped.
+                window.setLayout(LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.MATCH_PARENT);
                 window.setGravity(Gravity.START | Gravity.TOP);
             }
