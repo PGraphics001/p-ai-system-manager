@@ -1671,7 +1671,8 @@ public class ChatActivity extends Activity {
         if (retryButton != null) {
             boolean canRetry = lastFailedQuestion != null
                     && !lastFailedQuestion.trim().isEmpty()
-                    && lowerMessage.contains("failed");
+                    && (lowerMessage.contains("failed")
+                    || lowerMessage.contains("unable"));
             retryButton.setVisibility(canRetry ? View.VISIBLE : View.GONE);
         }
     }
