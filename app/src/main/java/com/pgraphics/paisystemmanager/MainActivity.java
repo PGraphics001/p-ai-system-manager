@@ -3005,12 +3005,7 @@ public class MainActivity extends Activity {
 
         LinearLayout appearance = addSettingsSection(content, "APPEARANCE");
         addSettingsRow(appearance, "◐", "Chat theme and appearance",
-                "Open chat to choose its appearance", () -> {
-                    openChat();
-                    Toast.makeText(this,
-                            "Open the chat menu to access theme settings.",
-                            Toast.LENGTH_LONG).show();
-                }, true);
+                "Choose dark, light or system appearance", this::showChatThemeSettings, true);
 
         LinearLayout assistant = addSettingsSection(content, "AI & VOICE");
         addSettingsRow(assistant, "✦", "AI Assistant",
@@ -3045,6 +3040,30 @@ public class MainActivity extends Activity {
         setContentView(root);
     }
 
+    private void showChatThemeSettings() {
+        android.content.SharedPreferences preferences =
+                getSharedPreferences("pai_preferences", MODE_PRIVATE);
+        String currentMode = preferences.getString("theme_mode", "dark");
+        int selected = "light".equalsIgnoreCase(currentMode) ? 1
+                : ("system".equalsIgnoreCase(currentMode) ? 2 : 0);
+        String[] options = {"Dark", "Light", "Use device setting"};
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("CHAT APPEARANCE")
+                .setSingleChoiceItems(options, selected, (created, which) -> {
+                    String mode = which == 1 ? "light" : (which == 2 ? "system" : "dark");
+                    preferences.edit().putString("theme_mode", mode).apply();
+                    created.dismiss();
+                    openChat();
+                    Toast.makeText(this, "Chat appearance updated.",
+                            Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("CANCEL", null)
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, false);
+    }
+
     private LinearLayout addSettingsSection(LinearLayout content, String heading) {
         TextView title = createText(heading, 12, CYAN, true);
         title.setLetterSpacing(0.08f);
@@ -3072,8 +3091,10 @@ public class MainActivity extends Activity {
         row.setClickable(true);
         row.setFocusable(true);
 
-        TextView iconView = createText(icon, 23, CYAN, true);
+        TextView iconView = createText(icon, 21, CYAN, true);
         iconView.setGravity(Gravity.CENTER);
+        iconView.setBackground(roundedBackground(PANEL_LIGHT, 11,
+                Color.rgb(43, 66, 91)));
         row.addView(iconView, new LinearLayout.LayoutParams(dp(42), dp(42)));
 
         LinearLayout labels = new LinearLayout(this);
