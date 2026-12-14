@@ -3204,7 +3204,7 @@ public class MainActivity extends Activity {
             GradientDrawable identityBackground = new GradientDrawable();
             identityBackground.setColor(PANEL);
             identityBackground.setCornerRadius(dp(18));
-            identityBackground.setStroke(dp(1), Color.argb(75, CYAN));
+            identityBackground.setStroke(dp(1), Color.argb(75, Color.red(CYAN), Color.green(CYAN), Color.blue(CYAN)));
             identityCard.setBackground(identityBackground);
 
             TextView avatar = new TextView(this);
