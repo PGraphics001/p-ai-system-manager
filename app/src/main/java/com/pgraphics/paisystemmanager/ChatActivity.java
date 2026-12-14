@@ -989,35 +989,41 @@ public class ChatActivity extends Activity {
         rootLayout.addView(chatScroll, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
-        // Rounded composer shell with expanding text field and icon-only
-        // microphone/send controls, similar to the ChatGPT mobile composer.
+        // Compact, accessible composer with a quiet surface and clear primary action.
         LinearLayout composer = new LinearLayout(this);
         composer.setOrientation(LinearLayout.HORIZONTAL);
         composer.setGravity(Gravity.CENTER_VERTICAL);
-        composer.setPadding(dp(7), dp(4), dp(6), dp(4));
-        composer.setBackground(createRoundedBackground(PANEL_COLOR, dp(26),
-                lightTheme ? Color.rgb(220, 228, 238) : Color.rgb(55, 78, 101), dp(1)));
+        composer.setPadding(dp(7), dp(5), dp(7), dp(5));
+        composer.setMinimumHeight(dp(56));
+        composer.setBackground(createRoundedBackground(PANEL_COLOR, dp(23),
+                lightTheme ? Color.rgb(218, 228, 240) : Color.rgb(43, 66, 88), dp(1)));
 
         messageInput = new EditText(this);
         messageInput.setHint("Message P AI");
         messageInput.setTextColor(primaryTextColor);
-        messageInput.setHintTextColor(lightTheme ? Color.rgb(115, 130, 148) : Color.rgb(145, 160, 180));
+        messageInput.setHintTextColor(lightTheme
+                ? Color.rgb(115, 130, 148) : Color.rgb(145, 160, 180));
         messageInput.setTextSize(16);
         messageInput.setSingleLine(false);
         messageInput.setMinLines(1);
-        messageInput.setMaxLines(5);
+        messageInput.setMaxLines(4);
         messageInput.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         messageInput.setPadding(dp(10), dp(8), dp(6), dp(8));
         messageInput.setBackgroundColor(Color.TRANSPARENT);
-        messageInput.setHintTextColor(lightTheme ? Color.rgb(115, 130, 148) : Color.rgb(145, 160, 180));
+        messageInput.setIncludeFontPadding(false);
+        messageInput.setContentDescription("Write a message to P AI");
         composer.addView(messageInput, new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
 
-        voiceButton = createComposerIconButton("🎙", "Voice input");
+        voiceButton = createComposerIconButton("🎙", "Start voice input");
         sendButton = createComposerIconButton("↑", "Send message");
         sendButton.setVisibility(View.GONE);
-        composer.addView(voiceButton, new LinearLayout.LayoutParams(dp(42), dp(42)));
-        composer.addView(sendButton, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        LinearLayout.LayoutParams voiceParams = new LinearLayout.LayoutParams(dp(40), dp(40));
+        voiceParams.leftMargin = dp(3);
+        LinearLayout.LayoutParams sendParams = new LinearLayout.LayoutParams(dp(40), dp(40));
+        sendParams.leftMargin = dp(3);
+        composer.addView(voiceButton, voiceParams);
+        composer.addView(sendButton, sendParams);
         rootLayout.addView(composer, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -1056,15 +1062,19 @@ public class ChatActivity extends Activity {
         Button button = new Button(this);
         button.setText(icon);
         button.setTextSize("↑".equals(icon) ? 25 : 20);
-        button.setTextColor(primaryTextColor);
+        boolean isSend = "↑".equals(icon);
+        button.setTextColor(isSend ? Color.rgb(7, 29, 45)
+                : (lightTheme ? Color.rgb(48, 67, 88) : Color.rgb(207, 222, 236)));
         button.setAllCaps(false);
         button.setContentDescription(description);
         button.setMinWidth(0);
         button.setMinHeight(0);
         button.setPadding(0, 0, 0, 0);
-        int color = "↑".equals(icon) ? ACCENT_COLOR
-                : (lightTheme ? Color.rgb(226, 234, 244) : Color.rgb(12, 83, 175));
-        button.setBackground(createRoundedBackground(color, dp(22), color, 0));
+        int color = isSend ? ACCENT_COLOR
+                : (lightTheme ? Color.rgb(235, 241, 248) : Color.rgb(29, 49, 69));
+        int stroke = isSend ? ACCENT_COLOR
+                : (lightTheme ? Color.rgb(224, 232, 241) : Color.rgb(43, 66, 88));
+        button.setBackground(createRoundedBackground(color, dp(20), stroke, isSend ? 0 : dp(1)));
         return button;
     }
 
