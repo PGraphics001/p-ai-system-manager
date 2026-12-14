@@ -45,28 +45,28 @@ public class MainActivity extends Activity {
     // =========================================================
 
     private static final int BACKGROUND =
-            Color.rgb(4, 65, 190);
+            Color.rgb(7, 17, 31);
 
     private static final int PANEL =
-            Color.rgb(7, 65, 155);
+            Color.rgb(17, 38, 62);
 
     private static final int PANEL_LIGHT =
-            Color.rgb(12, 100, 205);
+            Color.rgb(24, 50, 78);
 
     private static final int BLUE =
-            Color.rgb(35, 145, 255);
+            Color.rgb(91, 151, 198);
 
     private static final int CYAN =
-            Color.rgb(95, 238, 255);
+            Color.rgb(105, 190, 216);
 
     private static final int WHITE =
-            Color.rgb(245, 249, 255);
+            Color.rgb(238, 244, 250);
 
     private static final int MUTED =
-            Color.rgb(205, 230, 255);
+            Color.rgb(174, 194, 212);
 
     private static final int GREEN =
-            Color.rgb(65, 215, 145);
+            Color.rgb(91, 190, 145);
 
     // =========================================================
     // USER INTERFACE
@@ -2935,60 +2935,170 @@ public class MainActivity extends Activity {
     // =========================================================
 
     private void openPreferences() {
+        deviceManagerOpen = true;
 
-        final String[] options = {
-                "Chat Theme and Settings",
-                "Voice Input",
-                "System Tools",
-                "App Management",
-                "Device Settings",
-                "Account Settings"
-        };
+        FrameLayout root = new FrameLayout(this);
+        root.setBackground(PAITheme.createTechBackground());
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("P AI Preferences")
-                .setItems(options, (clickedDialog, which) -> {
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        root.addView(page, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
 
-                    switch (which) {
-                        case 0:
-                            openChat();
-                            Toast.makeText(
-                                    this,
-                                    "Open the chat menu to access Theme and Settings.",
-                                    Toast.LENGTH_LONG
-                            ).show();
-                            break;
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(16), dp(12), dp(16), dp(12));
+        header.setBackground(PAITheme.createTechBarBackground());
 
-                        case 1:
-                            openVoiceAssistant();
-                            break;
+        TextView back = createText("‹", 32, CYAN, true);
+        back.setGravity(Gravity.CENTER);
+        back.setContentDescription("Back to dashboard");
+        header.addView(back, new LinearLayout.LayoutParams(dp(42), dp(46)));
+        back.setOnClickListener(v -> returnToDashboard());
 
-                        case 2:
-                            openTools();
-                            break;
+        LinearLayout heading = new LinearLayout(this);
+        heading.setOrientation(LinearLayout.VERTICAL);
+        heading.addView(createText("Settings", 21, WHITE, true));
+        heading.addView(createText("Personalise and manage P AI", 11, MUTED, false));
+        LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        headingParams.leftMargin = dp(10);
+        header.addView(heading, headingParams);
+        page.addView(header);
 
-                        case 3:
-                            openAppManager();
-                            break;
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(16), dp(16), dp(16), dp(28));
+        scroll.addView(content);
+        page.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
-                        case 4:
-                            openDeviceManager();
-                            break;
+        LinearLayout identity = new LinearLayout(this);
+        identity.setOrientation(LinearLayout.HORIZONTAL);
+        identity.setGravity(Gravity.CENTER_VERTICAL);
+        identity.setPadding(dp(14), dp(15), dp(14), dp(15));
+        identity.setBackground(roundedBackground(PANEL, 16, PANEL_LIGHT));
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.p_ai_launcher);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        identity.addView(logo, new LinearLayout.LayoutParams(dp(54), dp(54)));
+        LinearLayout identityText = new LinearLayout(this);
+        identityText.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams identityTextParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        identityTextParams.leftMargin = dp(12);
+        identity.addView(identityText, identityTextParams);
+        identityText.addView(createText("P AI System Manager", 16, WHITE, true));
+        identityText.addView(createText("Your smart assistant and device manager", 11, MUTED, false));
+        LinearLayout.LayoutParams identityParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        identityParams.bottomMargin = dp(18);
+        content.addView(identity, identityParams);
 
-                        case 5:
-                            openAccountSettings();
-                            break;
+        LinearLayout appearance = addSettingsSection(content, "APPEARANCE");
+        addSettingsRow(appearance, "◐", "Chat theme and appearance",
+                "Personalise the P AI chat experience", () -> {
+                    openChat();
+                    Toast.makeText(this,
+                            "Open the chat menu to access theme settings.",
+                            Toast.LENGTH_LONG).show();
+                }, true);
 
-                        default:
-                            break;
-                    }
+        LinearLayout assistant = addSettingsSection(content, "AI & VOICE");
+        addSettingsRow(assistant, "✦", "AI Assistant",
+                "Open your P AI assistant", this::openChat, false);
+        addSettingsRow(assistant, "♫", "Voice settings",
+                "Speech input and voice features", this::openVoiceAssistant, true);
 
-                })
-                .setNegativeButton("Close", null)
-                .create();
-        dialog.show();
-        PAITheme.styleDialog(dialog, false);
+        LinearLayout device = addSettingsSection(content, "DEVICE MANAGEMENT");
+        addSettingsRow(device, "⚙", "Maintenance Centre",
+                "Scan, boost and safely maintain your device", this::openTools, false);
+        addSettingsRow(device, "▦", "Storage Manager",
+                "Analyse storage and manage safe cleanup", this::openAdvancedStorageManagement, false);
+        addSettingsRow(device, "▤", "Device Manager",
+                "View memory, battery and device information", this::openDeviceManager, false);
+        addSettingsRow(device, "▣", "App Management",
+                "View and launch installed applications", this::openAppManager, true);
 
+        LinearLayout account = addSettingsSection(content, "ACCOUNT & PRIVACY");
+        addSettingsRow(account, "●", "Account",
+                "View your signed-in account", this::openAccountSettings, false);
+        addSettingsRow(account, "◆", "Privacy and security",
+                "Your account and personal data protections",
+                () -> showInformationDialog("Privacy & Security",
+                        "P AI uses your signed-in account to protect personal memory. "
+                                + "Your saved memories are separated by account. "
+                                + "Contact information is processed locally for contact features."), true);
+
+        LinearLayout about = addSettingsSection(content, "ABOUT");
+        addSettingsRow(about, "ⓘ", "About P AI",
+                "Application information and version", this::showHelpAndAbout, true);
+
+        setContentView(root);
+    }
+
+    private LinearLayout addSettingsSection(LinearLayout content, String heading) {
+        TextView title = createText(heading, 12, CYAN, true);
+        title.setLetterSpacing(0.08f);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        titleParams.topMargin = dp(14);
+        titleParams.bottomMargin = dp(8);
+        content.addView(title, titleParams);
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(12), dp(2), dp(12), dp(2));
+        card.setBackground(roundedBackground(PANEL, 15, PANEL_LIGHT));
+        content.addView(card, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return card;
+    }
+
+    private void addSettingsRow(LinearLayout card, String icon, String title,
+                                String description, Runnable action, boolean last) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(5), dp(12), dp(3), dp(12));
+        row.setClickable(true);
+        row.setFocusable(true);
+
+        TextView iconView = createText(icon, 23, CYAN, true);
+        iconView.setGravity(Gravity.CENTER);
+        row.addView(iconView, new LinearLayout.LayoutParams(dp(42), dp(42)));
+
+        LinearLayout labels = new LinearLayout(this);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams labelsParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        labelsParams.leftMargin = dp(10);
+        row.addView(labels, labelsParams);
+        labels.addView(createText(title, 14, WHITE, true));
+        TextView detail = createText(description, 11, MUTED, false);
+        detail.setMaxLines(2);
+        labels.addView(detail);
+
+        TextView arrow = createText("›", 27, MUTED, false);
+        arrow.setGravity(Gravity.CENTER);
+        row.addView(arrow, new LinearLayout.LayoutParams(dp(28), dp(42)));
+        row.setOnClickListener(v -> action.run());
+        card.addView(row, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        if (!last) {
+            View divider = new View(this);
+            divider.setBackgroundColor(Color.rgb(43, 66, 91));
+            LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
+            dividerParams.leftMargin = dp(48);
+            card.addView(divider, dividerParams);
+        }
     }
 
     // =========================================================
