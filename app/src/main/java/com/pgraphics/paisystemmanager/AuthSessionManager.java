@@ -322,7 +322,8 @@ public class AuthSessionManager {
                 ));
 
             } catch (Exception e) {
-                clearSession();
+                // Keep the encrypted session until a replacement login succeeds.
+                // A temporary network/server failure must not erase valid credentials.
                 deliverFailure(callback, e);
             }
         });
