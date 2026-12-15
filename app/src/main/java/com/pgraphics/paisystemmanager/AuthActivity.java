@@ -1,6 +1,7 @@
 package com.pgraphics.paisystemmanager;
 
-import android.app.Activity;
+import androidx.fragment.app.FragmentActivity;
+import android.app.AlertDialog;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -24,7 +25,7 @@ import android.widget.Toast;
 import android.content.Intent;
 import android.util.Log;
 
-public class AuthActivity extends Activity {
+public class AuthActivity extends FragmentActivity {
 
     private static final String TAG = "PAI_AUTH";
 
@@ -667,7 +668,7 @@ public class AuthActivity extends Activity {
 
                                 if (result != null && result.success) {
                                     showMessage("Welcome back!");
-                                    openMainActivity();
+                                    offerBiometricSetup(result.userId);
                                 } else {
                                     showMessage(result == null
                                             || result.message == null
@@ -682,6 +683,40 @@ public class AuthActivity extends Activity {
             Log.e(TAG, "Login error", e);
             showMessage("Unable to sign in.");
         }
+    }
+
+    private void offerBiometricSetup(String userId) {
+        if (userId == null || userId.trim().isEmpty()
+                || BiometricLoginManager.isEnabledForUser(this, userId)
+                || !BiometricLoginManager.isAvailable(this)) {
+            openMainActivity();
+            return;
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("Enable biometric unlock?")
+                .setMessage("Use your fingerprint or supported face recognition to open P AI next time. Your Supabase password remains protected and is never replaced by biometric data.")
+                .setPositiveButton("Enable", (dialog, which) ->
+                        BiometricLoginManager.authenticate(
+                                AuthActivity.this,
+                                "Enable P AI biometric unlock",
+                                "Verify your identity to enable quick sign-in.",
+                                "Cancel",
+                                outcome -> runOnUiThread(() -> {
+                                    if (isFinishing() || isDestroyed()) return;
+                                    if (outcome.success) {
+                                        BiometricLoginManager.setEnabledForUser(
+                                                AuthActivity.this, userId, true);
+                                        showMessage("Biometric unlock enabled.");
+                                    } else {
+                                        showMessage("Biometric unlock was not enabled.");
+                                    }
+                                    openMainActivity();
+                                })
+                        ))
+                .setNegativeButton("Not now", (dialog, which) -> openMainActivity())
+                .setOnCancelListener(dialog -> openMainActivity())
+                .show();
     }
 
     // =========================================================
@@ -811,7 +846,34 @@ public class AuthActivity extends Activity {
                                 }
 
                                 if (result != null && result.success) {
-                                    openMainActivity();
+                                    if (BiometricLoginManager.isEnabledForUser(
+                                            AuthActivity.this, result.userId)) {
+                                        if (!BiometricLoginManager.isAvailable(
+                                                AuthActivity.this)) {
+                                            BiometricLoginManager.setEnabledForUser(
+                                                    AuthActivity.this, result.userId, false);
+                                            showAuthenticationInterface();
+                                            showMessage("Biometric unlock is unavailable. Please sign in with your password.");
+                                        } else {
+                                            BiometricLoginManager.authenticate(
+                                                    AuthActivity.this,
+                                                    "Unlock P AI",
+                                                    "Verify your identity to continue.",
+                                                    "Use password",
+                                                    outcome -> runOnUiThread(() -> {
+                                                        if (isFinishing() || isDestroyed()) return;
+                                                        if (outcome.success) {
+                                                            openMainActivity();
+                                                        } else {
+                                                            showAuthenticationInterface();
+                                                            showMessage("Biometric verification was not completed. Sign in with your password.");
+                                                        }
+                                                    })
+                                            );
+                                        }
+                                    } else {
+                                        openMainActivity();
+                                    }
                                 } else {
                                     showAuthenticationInterface();
                                 }

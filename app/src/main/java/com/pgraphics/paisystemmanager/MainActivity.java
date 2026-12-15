@@ -1,6 +1,6 @@
 package com.pgraphics.paisystemmanager;
 
-import android.app.Activity;
+import androidx.fragment.app.FragmentActivity;
 import android.app.AlertDialog;
 import android.app.ActivityManager;
 import android.Manifest;
@@ -38,7 +38,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-public class MainActivity extends Activity {
+public class MainActivity extends FragmentActivity {
 
     // =========================================================
     // BRAND COLOURS
@@ -3030,11 +3030,83 @@ public class MainActivity extends Activity {
                 "Your account and personal data protections",
                 this::showPrivacyInformation, true);
 
+        LinearLayout loginSecurity = addSettingsSection(content, "LOGIN SECURITY");
+        addSettingsRow(loginSecurity, "◎", "Biometric unlock",
+                "Use fingerprint or supported face recognition when opening P AI",
+                this::manageBiometricUnlock, true);
+
         LinearLayout about = addSettingsSection(content, "ABOUT");
         addSettingsRow(about, "ⓘ", "About P AI",
                 "Application information and version", this::showHelpAndAbout, true);
 
         setContentView(root);
+    }
+
+    private void manageBiometricUnlock() {
+        if (sessionManager == null) {
+            sessionManager = AuthSessionManager.getInstance(this);
+        }
+
+        sessionManager.getSavedAccount(result -> runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+
+            if (result == null || !result.success
+                    || result.userId == null || result.userId.trim().isEmpty()) {
+                showMessage("Unable to verify the signed-in account.");
+                return;
+            }
+
+            String userId = result.userId;
+            boolean enabled = BiometricLoginManager.isEnabledForUser(
+                    MainActivity.this, userId);
+
+            if (!BiometricLoginManager.isAvailable(MainActivity.this)) {
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Biometric authentication unavailable")
+                        .setMessage("Set up fingerprint or face recognition in your Android phone's security settings, then try again. You can continue using your P AI password.")
+                        .setPositiveButton("Open security settings", (dialog, which) -> {
+                            try {
+                                startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
+                            } catch (Exception exception) {
+                                showMessage("Android security settings could not be opened.");
+                            }
+                        })
+                        .setNegativeButton("Close", null)
+                        .show();
+                return;
+            }
+
+            String title = enabled
+                    ? "Disable biometric unlock?"
+                    : "Enable biometric unlock?";
+            String message = enabled
+                    ? "P AI will ask for your account password the next time you sign in."
+                    : "Use your fingerprint or supported face recognition to unlock P AI on this device.";
+
+            new AlertDialog.Builder(MainActivity.this)
+                    .setTitle(title)
+                    .setMessage(message)
+                    .setPositiveButton(enabled ? "Disable" : "Enable",
+                            (dialog, which) -> BiometricLoginManager.authenticate(
+                                    MainActivity.this,
+                                    enabled ? "Confirm biometric change" : "Enable P AI biometric unlock",
+                                    "Verify your identity to continue.",
+                                    "Cancel",
+                                    outcome -> runOnUiThread(() -> {
+                                        if (isFinishing() || isDestroyed()) return;
+                                        if (outcome.success) {
+                                            BiometricLoginManager.setEnabledForUser(
+                                                    MainActivity.this, userId, !enabled);
+                                            showMessage(enabled
+                                                    ? "Biometric unlock disabled."
+                                                    : "Biometric unlock enabled.");
+                                        } else {
+                                            showMessage("No changes were made to biometric settings.");
+                                        }
+                                    })))
+                    .setNegativeButton("Cancel", null)
+                    .show();
+        }));
     }
 
     private void showVoiceSettingsDialog() {
