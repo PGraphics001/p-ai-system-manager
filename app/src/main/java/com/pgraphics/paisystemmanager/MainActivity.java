@@ -228,167 +228,42 @@ public class MainActivity extends FragmentActivity {
     // =========================================================
 
     private void buildTopBar() {
-
         LinearLayout topBar = new LinearLayout(this);
-
-        topBar.setOrientation(
-                LinearLayout.HORIZONTAL
-        );
-
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
-
-        topBar.setPadding(
-                dp(15),
-                dp(12),
-                dp(15),
-                dp(12)
-        );
-
+        topBar.setPadding(dp(15), dp(10), dp(15), dp(10));
         topBar.setBackground(PAITheme.createTechBarBackground());
 
-        // MENU BUTTON
-        TextView menuButton = createText(
-                "☰",
-                27,
-                CYAN,
-                true
-        );
-
-        menuButton.setGravity(Gravity.CENTER);
-
-        menuButton.setContentDescription(
-                "Open navigation menu"
-        );
-
-        topBar.addView(
-                menuButton,
-                new LinearLayout.LayoutParams(
-                        dp(42),
-                        dp(45)
-                )
-        );
-
-        menuButton.setOnClickListener(
-                v -> showNavigationDrawer()
-        );
-
-        // OFFICIAL LOGO
         ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.p_ai_launcher);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        topBar.addView(logo, new LinearLayout.LayoutParams(dp(54), dp(54)));
 
-        logo.setImageResource(
-                R.drawable.p_ai_launcher
-        );
-
-        logo.setScaleType(
-                ImageView.ScaleType.FIT_CENTER
-        );
-
-        LinearLayout.LayoutParams logoParams =
-                new LinearLayout.LayoutParams(
-                        dp(54),
-                        dp(54)
-                );
-
-        logoParams.leftMargin = dp(8);
-
-        topBar.addView(logo, logoParams);
-
-        // BRAND TEXT
-        LinearLayout brandContainer =
-                new LinearLayout(this);
-
-        brandContainer.setOrientation(
-                LinearLayout.VERTICAL
-        );
-
-        brandContainer.setPadding(
-                dp(8),
-                0,
-                0,
-                0
-        );
-
-        TextView brand = createText(
-                "P AI",
-                19,
-                WHITE,
-                true
-        );
-
-        TextView subtitle = createText(
-                "SYSTEM MANAGER",
-                9,
-                CYAN,
-                true
-        );
-
-        subtitle.setLetterSpacing(0.12f);
-
+        LinearLayout brandContainer = new LinearLayout(this);
+        brandContainer.setOrientation(LinearLayout.VERTICAL);
+        brandContainer.setPadding(dp(10), 0, 0, 0);
+        TextView brand = createText("P AI", 20, WHITE, true);
+        TextView subtitle = createText("SYSTEM MANAGER™", 10, CYAN, true);
+        subtitle.setLetterSpacing(0.10f);
         brandContainer.addView(brand);
-
         brandContainer.addView(subtitle);
+        topBar.addView(brandContainer, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
-        topBar.addView(
-                brandContainer,
-                new LinearLayout.LayoutParams(
-                        0,
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        1
-                )
-        );
+        TextView settingsButton = createText("⚙", 26, CYAN, true);
+        settingsButton.setGravity(Gravity.CENTER);
+        settingsButton.setContentDescription("Open settings");
+        topBar.addView(settingsButton, new LinearLayout.LayoutParams(dp(46), dp(48)));
+        settingsButton.setOnClickListener(v -> openPreferences());
 
-        // ACCOUNT BUTTON
-        TextView accountButton = createText(
-                "◉",
-                25,
-                CYAN,
-                true
-        );
-
-        accountButton.setGravity(Gravity.CENTER);
-
-        accountButton.setContentDescription(
-                "Account settings"
-        );
-
-        topBar.addView(
-                accountButton,
-                new LinearLayout.LayoutParams(
-                        dp(42),
-                        dp(45)
-                )
-        );
-
-        accountButton.setOnClickListener(
-                v -> openAccountSettings()
-        );
-
-        mainLayout.addView(
-                topBar,
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-        );
+        mainLayout.addView(topBar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         View divider = new View(this);
-
-        divider.setBackgroundColor(
-                Color.rgb(65, 171, 235)
-        );
-
-        mainLayout.addView(
-                divider,
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        dp(1)
-                )
-        );
+        divider.setBackgroundColor(PAITheme.ELECTRIC_BLUE);
+        mainLayout.addView(divider, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
     }
-
-    // =========================================================
-    // WELCOME SECTION
-    // =========================================================
 
     private void buildWelcomeSection() {
 
