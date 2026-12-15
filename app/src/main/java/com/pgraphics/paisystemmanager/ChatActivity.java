@@ -162,7 +162,7 @@ public class ChatActivity extends Activity {
     private boolean lightTheme = false;
     private boolean signingOutFromDrawer = false;
     private int primaryTextColor = Color.WHITE;
-    private int secondaryTextColor = Color.rgb(190, 205, 225);
+    private int secondaryTextColor = PAITheme.MUTED;
 
     private Button activeSpeechButton;
     private String activeSpeechRequestId;
@@ -207,10 +207,10 @@ public class ChatActivity extends Activity {
             primaryTextColor = Color.rgb(24, 35, 49);
             secondaryTextColor = Color.rgb(75, 91, 110);
         } else {
-            BACKGROUND_COLOR = Color.rgb(7, 17, 31);
-            ACCENT_COLOR = Color.rgb(105, 190, 216);
-            PANEL_COLOR = Color.rgb(17, 38, 62);
-            USER_BUBBLE_COLOR = Color.rgb(28, 58, 86);
+            BACKGROUND_COLOR = PAITheme.BACKGROUND;
+            ACCENT_COLOR = PAITheme.CYAN;
+            PANEL_COLOR = PAITheme.PANEL;
+            USER_BUBBLE_COLOR = Color.rgb(13, 57, 94);
             primaryTextColor = PAITheme.ICE_WHITE;
             secondaryTextColor = PAITheme.MUTED;
         }
