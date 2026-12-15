@@ -2841,7 +2841,8 @@ public class ChatActivity extends Activity {
         }
 
         try {
-            // Contact matching is local. ACTION_CALL uses Android telephony/SIM service; it does not call the P AI internet API.\n            Intent callIntent = new Intent(Intent.ACTION_CALL);
+            // Contact matching is local. ACTION_CALL uses Android telephony/SIM service; it does not call the P AI internet API.
+            Intent callIntent = new Intent(Intent.ACTION_CALL);
             callIntent.setData(Uri.fromParts("tel", contact.phoneNumber, null));
             if (callIntent.resolveActivity(getPackageManager()) == null) {
                 showMessage("No phone app is available to place this call.");
