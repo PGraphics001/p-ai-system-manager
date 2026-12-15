@@ -428,7 +428,7 @@ public class AuthActivity extends FragmentActivity {
 
         TextView footer = new TextView(this);
         footer.setText("POWERED BY P GRAPHICS");
-        footer.setTextColor(Color.rgb(174, 194, 212));
+        footer.setTextColor(PAITheme.MUTED);
         footer.setTextSize(11);
         footer.setGravity(Gravity.CENTER);
 
