@@ -557,7 +557,7 @@ public class AuthSessionManager {
 
                 JSONObject updatedUser = request(
                         "/auth/v1/user",
-                        "PATCH",
+                        "PUT",
                         body,
                         accessToken
                 );
