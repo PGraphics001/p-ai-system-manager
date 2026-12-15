@@ -35,7 +35,6 @@ public final class RamGaugeView extends View {
         labelPaint.setColor(Color.rgb(173, 210, 235));
         labelPaint.setTextAlign(Paint.Align.CENTER);
         labelPaint.setTextSize(9f * density);
-        labelPaint.setLetterSpacingCompat();
         setContentDescription("RAM usage gauge");
     }
 
