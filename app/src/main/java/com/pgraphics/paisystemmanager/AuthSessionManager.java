@@ -909,7 +909,9 @@ public class AuthSessionManager {
 
         byte[] iv = cipher.getIV();
 
-        preferences.edit()
+        // Persist the encrypted session before reporting login success.
+        // A synchronous write prevents shutdown racing an asynchronous save.
+        boolean saved = preferences.edit()
                 .putString(
                         SESSION_KEY,
                         Base64.encodeToString(
@@ -924,7 +926,22 @@ public class AuthSessionManager {
                                 Base64.NO_WRAP
                         )
                 )
-                .apply();
+                .commit();
+
+        if (!saved) {
+            throw new IllegalStateException(
+                    "The secure login session could not be saved to device storage."
+            );
+        }
+
+        // Verify the encrypted session can immediately be read back.
+        JSONObject verification = readSession();
+        if (verification == null
+                || verification.optString("refresh_token", "").isEmpty()) {
+            throw new IllegalStateException(
+                    "The secure login session could not be verified after saving."
+            );
+        }
     }
 
     private JSONObject readSession() throws Exception {
