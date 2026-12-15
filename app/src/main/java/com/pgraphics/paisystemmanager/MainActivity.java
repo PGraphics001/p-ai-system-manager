@@ -11,9 +11,6 @@ import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -396,17 +393,17 @@ public class MainActivity extends FragmentActivity {
     private void buildWelcomeSection() {
 
         TextView greeting = createText(
-                "Welcome to P AI",
-                25,
-                WHITE,
+                "SMARTER • FASTER • MORE SECURE",
+                17,
+                CYAN,
                 true
         );
 
         contentContainer.addView(greeting);
 
         TextView description = createText(
-                "Your intelligent personal assistant and device manager.",
-                13,
+                "Your intelligent assistant and device manager.",
+                12,
                 MUTED,
                 false
         );
@@ -471,7 +468,7 @@ public class MainActivity extends FragmentActivity {
         statusRow.addView(indicator);
 
         TextView statusTitle = createText(
-                "  P AI SYSTEM MANAGER",
+                "  DEVICE STATUS",
                 14,
                 WHITE,
                 true
@@ -482,7 +479,7 @@ public class MainActivity extends FragmentActivity {
         statusCard.addView(statusRow);
 
         statusMessage = createText(
-                "Dashboard ready",
+                "Live device readings are available",
                 12,
                 MUTED,
                 false
@@ -578,114 +575,6 @@ public class MainActivity extends FragmentActivity {
     // INFORMATION CARD
     // =========================================================
 
-    private View createInformationCard(
-            String icon,
-            String title,
-            TextView value,
-            String description
-    ) {
-
-        LinearLayout card = new LinearLayout(this);
-
-        card.setOrientation(
-                LinearLayout.VERTICAL
-        );
-
-        card.setPadding(
-                dp(13),
-                dp(14),
-                dp(10),
-                dp(14)
-        );
-
-        card.setBackground(
-                roundedBackground(PANEL, 14, PANEL_LIGHT)
-        );
-
-        card.addView(
-                createIconTile(icon, CYAN, 38),
-                new LinearLayout.LayoutParams(dp(38), dp(38))
-        );
-
-        TextView titleView = createText(
-                title,
-                12,
-                MUTED,
-                true
-        );
-
-        LinearLayout.LayoutParams titleParams =
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                );
-
-        titleParams.topMargin = dp(9);
-
-        card.addView(titleView, titleParams);
-
-        value.setSingleLine(true);
-
-        value.setTextSize(21);
-
-        LinearLayout.LayoutParams valueParams =
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                );
-
-        valueParams.topMargin = dp(5);
-
-        card.addView(value, valueParams);
-
-        TextView descriptionView = createText(
-                description,
-                10,
-                MUTED,
-                false
-        );
-
-        LinearLayout.LayoutParams descriptionParams =
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                );
-
-        descriptionParams.topMargin = dp(4);
-
-        card.addView(
-                descriptionView,
-                descriptionParams
-        );
-
-        card.setClickable(true);
-        card.setFocusable(true);
-        card.setOnClickListener(v -> {
-            switch (title) {
-                case "Storage":
-                    showStorageInformation();
-                    break;
-                case "Memory":
-                    showMemoryInformation();
-                    break;
-                case "Battery":
-                    showBatteryInformation();
-                    break;
-                case "Android":
-                    showAndroidInformation();
-                    break;
-                default:
-                    break;
-            }
-        });
-
-        return card;
-    }
-
-    // =========================================================
-    // MAINTENANCE DASHBOARD SHORTCUT
-    // =========================================================
-
     private void buildMaintenanceShortcutCard() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
@@ -732,7 +621,7 @@ public class MainActivity extends FragmentActivity {
 
         LinearLayout rowTwo = new LinearLayout(this);
         rowTwo.setOrientation(LinearLayout.HORIZONTAL);
-        rowTwo.addView(createFeatureCard("♨", "Cool Down",
+        rowTwo.addView(createFeatureCard("♨", "Thermal Check",
                 "Check battery and device health", CYAN, this::openDeviceManager), weightedParams());
         rowTwo.addView(createFeatureCard("▥", "System Monitor",
                 "Review live device readings", PAITheme.ELECTRIC_BLUE, this::openDeviceManager), weightedParams());
