@@ -8,33 +8,40 @@ import android.widget.Button;
 import android.widget.ListView;
 import android.widget.TextView;
 
-/**
- * Calm, low-glare visual foundation for P AI System Manager.
- * Uses deep navy surfaces and muted blue accents without neon glow or grid effects.
- */
+/** Shared electric-blue visual system for P AI System Manager. */
 public final class PAITheme {
-    public static final int ELECTRIC_BLUE = Color.rgb(91, 151, 198);
-    public static final int ROYAL_BLUE = Color.rgb(54, 105, 151);
-    public static final int CYAN = Color.rgb(105, 190, 216);
-    public static final int ICE_WHITE = Color.rgb(238, 244, 250);
-    public static final int PANEL = Color.rgb(17, 38, 62);
-    public static final int PANEL_LIGHT = Color.rgb(24, 50, 78);
-    public static final int MUTED = Color.rgb(174, 194, 212);
+    public static final int BACKGROUND = Color.rgb(5, 18, 36);
+    public static final int ELECTRIC_BLUE = Color.rgb(0, 145, 255);
+    public static final int ROYAL_BLUE = Color.rgb(0, 92, 210);
+    public static final int CYAN = Color.rgb(0, 205, 255);
+    public static final int ICE_WHITE = Color.rgb(240, 248, 255);
+    public static final int PANEL = Color.rgb(9, 31, 58);
+    public static final int PANEL_LIGHT = Color.rgb(13, 48, 84);
+    public static final int MUTED = Color.rgb(174, 207, 232);
 
     private PAITheme() { }
 
     public static GradientDrawable createTechBackground() {
-        // A consistent, low-glare navy canvas keeps every manager screen calm.
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(Color.rgb(7, 17, 31));
+        GradientDrawable background = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[] {
+                        Color.rgb(4, 17, 35),
+                        Color.rgb(7, 35, 68),
+                        Color.rgb(5, 22, 44)
+                });
+        background.setGradientType(GradientDrawable.LINEAR_GRADIENT);
         return background;
     }
 
-    /** Muted toolbar surface with a restrained steel-blue divider. */
     public static GradientDrawable createTechBarBackground() {
-        GradientDrawable bar = new GradientDrawable();
-        bar.setColor(Color.rgb(13, 30, 50));
-        bar.setStroke(1, Color.argb(90, 91, 125, 154));
+        GradientDrawable bar = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] {
+                        Color.rgb(5, 23, 45),
+                        Color.rgb(9, 43, 78),
+                        Color.rgb(5, 23, 45)
+                });
+        bar.setStroke(1, Color.argb(150, 0, 170, 255));
         return bar;
     }
 
@@ -49,9 +56,9 @@ public final class PAITheme {
         if (dialog == null) return;
         if (dialog.getWindow() != null) {
             GradientDrawable surface = new GradientDrawable();
-            surface.setColor(lightTheme ? Color.rgb(239, 245, 250) : PANEL);
+            surface.setColor(lightTheme ? Color.rgb(242, 248, 253) : PANEL);
             surface.setCornerRadius(18f);
-            surface.setStroke(1, lightTheme ? ELECTRIC_BLUE : Color.rgb(54, 82, 108));
+            surface.setStroke(1, lightTheme ? ELECTRIC_BLUE : CYAN);
             dialog.getWindow().setBackgroundDrawable(surface);
             dialog.getWindow().setDimAmount(0.55f);
         }
@@ -69,7 +76,7 @@ public final class PAITheme {
         if (neutral != null) neutral.setTextColor(accent);
         ListView list = dialog.getListView();
         if (list != null) {
-            list.setBackgroundColor(lightTheme ? Color.rgb(239, 245, 250) : PANEL);
+            list.setBackgroundColor(lightTheme ? Color.rgb(242, 248, 253) : PANEL);
             for (int i = 0; i < list.getChildCount(); i++) {
                 View child = list.getChildAt(i);
                 if (child instanceof TextView) ((TextView) child).setTextColor(primary);
