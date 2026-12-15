@@ -875,7 +875,14 @@ public class AuthActivity extends FragmentActivity {
                                         openMainActivity();
                                     }
                                 } else {
+                                    String reason = result == null
+                                            || result.message == null
+                                            || result.message.trim().isEmpty()
+                                            ? "Unknown session restoration error."
+                                            : result.message;
+                                    Log.e(TAG, "Saved session restoration failed: " + reason);
                                     showAuthenticationInterface();
+                                    showMessage("Your saved session could not be restored. Please sign in again. " + reason);
                                 }
                             });
                         }
