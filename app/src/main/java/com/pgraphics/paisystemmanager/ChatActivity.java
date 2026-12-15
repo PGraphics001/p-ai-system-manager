@@ -881,6 +881,9 @@ public class ChatActivity extends Activity {
         buildInterface();
         initializeTextToSpeech();
         updateStatus("Ready");
+        if (getIntent().getBooleanExtra("open_history", false)) {
+            showConversationHistory();
+        }
     }
 
     @Override
