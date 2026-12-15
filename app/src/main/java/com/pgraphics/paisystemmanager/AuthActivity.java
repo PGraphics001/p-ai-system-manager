@@ -57,6 +57,7 @@ public class AuthActivity extends Activity {
     private TextView forgotPassword;
 
     private boolean registrationMode = false;
+    private boolean passwordResetMode = false;
     private boolean busy = false;
     private boolean callbackProcessing = false;
     private boolean navigationStarted = false;
@@ -203,6 +204,7 @@ public class AuthActivity extends Activity {
             authInterfaceBuilt = true;
         } else {
             setContentView(root);
+            updateAuthenticationMode();
         }
     }
 
@@ -221,8 +223,26 @@ public class AuthActivity extends Activity {
                 && "/callback".equals(uri.getPath());
     }
 
+    private boolean isPasswordRecoveryLink(Uri uri) {
+        if (uri == null) return false;
+
+        String type = uri.getQueryParameter("type");
+        if (type == null || type.isEmpty()) {
+            String fragment = uri.getFragment();
+            if (fragment != null && !fragment.isEmpty()) {
+                Uri fragmentUri = Uri.parse("https://local.invalid/?" + fragment);
+                type = fragmentUri.getQueryParameter("type");
+            }
+        }
+
+        return "recovery".equalsIgnoreCase(type);
+    }
+
     private boolean processAuthenticationIntent(Intent intent) {
         if (!isAuthenticationCallback(intent)) return false;
+
+        final boolean passwordRecovery =
+                isPasswordRecoveryLink(intent.getData());
 
         if (callbackProcessing) return true;
 
@@ -246,7 +266,15 @@ public class AuthActivity extends Activity {
                                 }
 
                                 if (result != null && result.success) {
-                                    openMainActivity();
+                                    if (passwordRecovery) {
+                                        passwordResetMode = true;
+                                        registrationMode = false;
+                                        showAuthenticationInterface();
+                                        showMessage(
+                                                "Reset link verified. Enter and confirm your new password.");
+                                    } else {
+                                        openMainActivity();
+                                    }
                                 } else {
                                     String message = result == null
                                             ? "Email confirmation failed."
@@ -478,6 +506,26 @@ public class AuthActivity extends Activity {
     // =========================================================
 
     private void updateAuthenticationMode() {
+        if (passwordResetMode) {
+            title.setText("Create New Password");
+            actionButton.setText("Update Password");
+            nameInput.setVisibility(View.GONE);
+            emailInput.setVisibility(View.GONE);
+            passwordInput.setVisibility(View.VISIBLE);
+            confirmPasswordInput.setVisibility(View.VISIBLE);
+            passwordInput.setHint("New password");
+            confirmPasswordInput.setHint("Confirm new password");
+            forgotPassword.setVisibility(View.GONE);
+            switchMode.setVisibility(View.GONE);
+            actionButton.setOnClickListener(v -> updatePassword());
+            return;
+        }
+
+        emailInput.setVisibility(View.VISIBLE);
+        passwordInput.setHint("Password");
+        confirmPasswordInput.setHint("Confirm password");
+        switchMode.setVisibility(View.VISIBLE);
+
         if (registrationMode) {
             title.setText("Create Account");
             actionButton.setText("Create Account");
@@ -682,6 +730,52 @@ public class AuthActivity extends Activity {
         }
     }
 
+    private void updatePassword() {
+        if (busy) return;
+
+        String newPassword = passwordInput.getText().toString();
+        String confirmation = confirmPasswordInput.getText().toString();
+
+        if (newPassword.length() < 8) {
+            showMessage("Your new password must contain at least 8 characters.");
+            return;
+        }
+
+        if (!newPassword.equals(confirmation)) {
+            showMessage("The passwords do not match.");
+            return;
+        }
+
+        setBusy(true);
+
+        try {
+            sessionManager.updatePassword(
+                    newPassword,
+                    result -> runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+
+                        setBusy(false);
+
+                        if (result != null && result.success) {
+                            passwordInput.setText("");
+                            confirmPasswordInput.setText("");
+                            passwordResetMode = false;
+                            showMessage("Password updated successfully. Welcome to P AI!");
+                            openMainActivity();
+                        } else {
+                            showMessage(result == null || result.message == null
+                                    ? "Unable to update your password. Please request a new reset link."
+                                    : result.message);
+                        }
+                    })
+            );
+        } catch (Exception e) {
+            setBusy(false);
+            Log.e(TAG, "Password update error", e);
+            showMessage("Unable to update your password.");
+        }
+    }
+
     // =========================================================
     // RESTORE SAVED SESSION — AUTH FLASH FIX
     // =========================================================
@@ -786,9 +880,11 @@ public class AuthActivity extends Activity {
         actionButton.setText(
                 value
                         ? "Please wait..."
-                        : registrationMode
-                                ? "Create Account"
-                                : "Sign In");
+                        : passwordResetMode
+                                ? "Update Password"
+                                : registrationMode
+                                        ? "Create Account"
+                                        : "Sign In");
     }
 
     // =========================================================
