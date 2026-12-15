@@ -247,7 +247,9 @@ public class AuthActivity extends Activity {
         if (callbackProcessing) return true;
 
         callbackProcessing = true;
-        updateStartupStatus("Verifying your email confirmation...");
+        updateStartupStatus(passwordRecovery
+                ? "Verifying your password reset link..."
+                : "Verifying your email confirmation...");
 
         try {
             sessionManager.handleAuthCallback(
@@ -277,7 +279,9 @@ public class AuthActivity extends Activity {
                                     }
                                 } else {
                                     String message = result == null
-                                            ? "Email confirmation failed."
+                                            ? passwordRecovery
+                                                    ? "Password reset link verification failed."
+                                                    : "Email confirmation failed."
                                             : result.message;
 
                                     showAuthenticationInterface();
