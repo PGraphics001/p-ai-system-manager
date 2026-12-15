@@ -285,8 +285,8 @@ public class MainActivity extends FragmentActivity {
 
         LinearLayout.LayoutParams logoParams =
                 new LinearLayout.LayoutParams(
-                        dp(48),
-                        dp(48)
+                        dp(54),
+                        dp(54)
                 );
 
         logoParams.leftMargin = dp(8);
@@ -3737,16 +3737,16 @@ public class MainActivity extends FragmentActivity {
         GradientDrawable drawable =
                 new GradientDrawable();
 
-        // Calm, solid surfaces keep the interface readable and reduce visual glare.
+        // Rounded navy surfaces use a visible electric-blue outline.
         drawable.setColor(backgroundColor);
 
         drawable.setCornerRadius(
                 dp(radius)
         );
 
-        // Retain a subtle outline without the bright neon borders used previously.
+        // Keep the accent outline visible against the deep-blue panels.
         int softStroke = Color.argb(
-                62,
+                105,
                 Color.red(strokeColor),
                 Color.green(strokeColor),
                 Color.blue(strokeColor)
