@@ -106,16 +106,16 @@ public class ChatActivity extends Activity {
     private static final int MAX_CONTEXT_TOTAL_LENGTH = 16000;
 
     private int BACKGROUND_COLOR =
-            Color.rgb(7, 17, 31);
+            PAITheme.BACKGROUND;
 
     private int ACCENT_COLOR =
-            Color.rgb(105, 190, 216);
+            PAITheme.CYAN;
 
     private int PANEL_COLOR =
-            Color.rgb(17, 38, 62);
+            PAITheme.PANEL;
 
     private int USER_BUBBLE_COLOR =
-            Color.rgb(28, 58, 86);
+            Color.rgb(13, 57, 94);
 
     // ---------------------------------------------------------------------
     // User interface
@@ -211,8 +211,8 @@ public class ChatActivity extends Activity {
             ACCENT_COLOR = Color.rgb(105, 190, 216);
             PANEL_COLOR = Color.rgb(17, 38, 62);
             USER_BUBBLE_COLOR = Color.rgb(28, 58, 86);
-            primaryTextColor = Color.rgb(238, 244, 250);
-            secondaryTextColor = Color.rgb(174, 194, 212);
+            primaryTextColor = PAITheme.ICE_WHITE;
+            secondaryTextColor = PAITheme.MUTED;
         }
     }
 
@@ -2695,7 +2695,7 @@ public class ChatActivity extends Activity {
     }
 
     private void findAndCallContact(String contactName) {
-        updateStatus("Finding " + contactName + " in your contacts...");
+        updateStatus("Searching contacts on this phone (offline)...");
         new Thread(() -> {
             JSONObject nicknameRecord = findSavedNickname(contactName);
             ContactMatch verifiedNickname = nicknameRecord == null
@@ -2841,7 +2841,7 @@ public class ChatActivity extends Activity {
         }
 
         try {
-            Intent callIntent = new Intent(Intent.ACTION_CALL);
+            // Contact matching is local. ACTION_CALL uses Android telephony/SIM service; it does not call the P AI internet API.\n            Intent callIntent = new Intent(Intent.ACTION_CALL);
             callIntent.setData(Uri.fromParts("tel", contact.phoneNumber, null));
             if (callIntent.resolveActivity(getPackageManager()) == null) {
                 showMessage("No phone app is available to place this call.");
