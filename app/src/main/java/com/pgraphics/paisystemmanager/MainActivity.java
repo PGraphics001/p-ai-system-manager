@@ -974,12 +974,12 @@ public class MainActivity extends FragmentActivity {
         for (int i = 0; i < menuItems.length; i++) {
             final int selectedIndex = i;
             TextView item = createText(menuItems[i], 14,
-                    i == 9 ? Color.rgb(255, 125, 135) : WHITE, i == 0 || i == 9);
+                    i == 8 ? Color.rgb(255, 125, 135) : WHITE, i == 0 || i == 8);
             item.setGravity(Gravity.CENTER_VERTICAL);
             item.setPadding(dp(14), dp(13), dp(10), dp(13));
             item.setBackground(roundedBackground(
-                    i == 9 ? Color.rgb(105, 35, 85) : PANEL, 12,
-                    i == 9 ? Color.rgb(255, 125, 135) : PAITheme.ELECTRIC_BLUE));
+                    i == 8 ? Color.rgb(105, 35, 85) : PANEL, 12,
+                    i == 8 ? Color.rgb(255, 125, 135) : PAITheme.ELECTRIC_BLUE));
             LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             itemParams.bottomMargin = dp(7);
