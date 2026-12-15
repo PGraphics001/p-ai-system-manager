@@ -613,18 +613,21 @@ public class MainActivity extends FragmentActivity {
 
         LinearLayout rowOne = new LinearLayout(this);
         rowOne.setOrientation(LinearLayout.HORIZONTAL);
-        rowOne.addView(createFeatureCard("✧", "Clean Junk",
-                "Review safe cleanup options", CYAN, this::openAdvancedStorageManagement), weightedParams());
+        rowOne.addView(createFeatureCard("✧", "Clean Cache",
+                "Remove temporary P AI files", CYAN, this::confirmClearOwnCache), weightedParams());
         rowOne.addView(createFeatureCard("▤", "Storage Manager",
-                "Manage device space", PAITheme.ELECTRIC_BLUE, this::openAdvancedStorageManagement), weightedParams());
+                "Analyse and manage storage", PAITheme.ELECTRIC_BLUE,
+                this::openAdvancedStorageManagement), weightedParams());
         contentContainer.addView(rowOne);
 
         LinearLayout rowTwo = new LinearLayout(this);
         rowTwo.setOrientation(LinearLayout.HORIZONTAL);
-        rowTwo.addView(createFeatureCard("♨", "Thermal Check",
-                "Check battery and device health", CYAN, this::openDeviceManager), weightedParams());
+        rowTwo.addView(createFeatureCard("♨", "Thermal Guide",
+                "Safe steps when your phone gets hot", CYAN,
+                this::showThermalSafetyTips), weightedParams());
         rowTwo.addView(createFeatureCard("▥", "System Monitor",
-                "Review live device readings", PAITheme.ELECTRIC_BLUE, this::openDeviceManager), weightedParams());
+                "Review live device readings", PAITheme.ELECTRIC_BLUE,
+                this::openDeviceManager), weightedParams());
         LinearLayout.LayoutParams rowTwoParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rowTwoParams.topMargin = dp(10);
@@ -632,10 +635,11 @@ public class MainActivity extends FragmentActivity {
 
         LinearLayout rowThree = new LinearLayout(this);
         rowThree.setOrientation(LinearLayout.HORIZONTAL);
-        rowThree.addView(createFeatureCard("⚙", "Maintenance Centre",
-                "Scan and maintain your device", CYAN, this::openTools), weightedParams());
         rowThree.addView(createFeatureCard("▦", "App Manager",
-                "Manage installed applications", PAITheme.ELECTRIC_BLUE, this::openAppManager), weightedParams());
+                "Manage installed applications", CYAN, this::openAppManager), weightedParams());
+        rowThree.addView(createFeatureCard("♫", "Voice Assistant",
+                "Voice and speech controls", PAITheme.ELECTRIC_BLUE,
+                this::openVoiceAssistant), weightedParams());
         LinearLayout.LayoutParams rowThreeParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rowThreeParams.topMargin = dp(10);
@@ -725,6 +729,17 @@ public class MainActivity extends FragmentActivity {
     // =========================================================
     // RECENT ACTIVITY
     // =========================================================
+
+    private void showThermalSafetyTips() {
+        showInformationDialog("THERMAL SAFETY GUIDE",
+                "P AI can display Android-reported battery and device information, but it cannot directly cool the processor.\n\n"
+                        + "If your phone becomes hot:\n"
+                        + "• Pause demanding games or apps.\n"
+                        + "• Disconnect the charger if charging is adding heat.\n"
+                        + "• Keep the phone out of direct sunlight.\n"
+                        + "• Let it cool naturally in a shaded, ventilated place.\n"
+                        + "• Do not put it in a fridge or freezer.");
+    }
 
     private void buildRecentActivitySection() {
 
@@ -1319,6 +1334,17 @@ public class MainActivity extends FragmentActivity {
         } catch (Exception e) {
             showMessage("Application settings are unavailable.");
         }
+    }
+
+    private void confirmClearOwnCache() {
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("CLEAR P AI CACHE?")
+                .setMessage("This removes only temporary P AI cache files. It will not delete your conversations, account, saved contacts, preferences or personal files. It will not clear other apps' caches.")
+                .setPositiveButton("CLEAR CACHE", (created, which) -> clearOwnApplicationCache())
+                .setNegativeButton("CANCEL", null)
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, false);
     }
 
     private void clearOwnApplicationCache() {
