@@ -345,6 +345,10 @@ public class AuthSessionManager {
 
         executor.execute(() -> {
             try {
+                String callbackType = getCallbackParameter(uri, "type");
+                boolean passwordRecovery =
+                        "recovery".equalsIgnoreCase(callbackType);
+
                 String accessToken = getCallbackParameter(
                         uri,
                         "access_token"
@@ -379,7 +383,9 @@ public class AuthSessionManager {
                             : (!error.isEmpty() ? error : errorCode);
 
                     deliver(callback, failure(
-                            "Email confirmation failed: " + message
+                            (passwordRecovery
+                                    ? "Password reset link verification failed: "
+                                    : "Email confirmation failed: ") + message
                     ));
                     return;
                 }
@@ -438,7 +444,9 @@ public class AuthSessionManager {
 
                 deliver(callback, new AuthResult(
                         true,
-                        "Your email has been confirmed successfully.",
+                        passwordRecovery
+                                ? "Password reset link verified. Please choose a new password."
+                                : "Your email has been confirmed successfully.",
                         userId,
                         email,
                         fullName,
@@ -523,6 +531,50 @@ public class AuthSessionManager {
                         email,
                         "",
                         "",
+                        false
+                ));
+
+            } catch (Exception e) {
+                deliverFailure(callback, e);
+            }
+        });
+    }
+
+    /**
+     * Update the password using the authenticated session returned
+     * by a verified Supabase password-recovery link.
+     */
+    public void updatePassword(
+            String newPassword,
+            AuthCallback callback
+    ) {
+        executor.execute(() -> {
+            try {
+                String accessToken = getValidAccessTokenForRequest();
+
+                JSONObject body = new JSONObject();
+                body.put("password", newPassword);
+
+                JSONObject updatedUser = request(
+                        "/auth/v1/user",
+                        "PATCH",
+                        body,
+                        accessToken
+                );
+
+                JSONObject session = readSession();
+                if (session != null && updatedUser != null) {
+                    session.put("user", updatedUser);
+                    saveSession(session);
+                }
+
+                deliver(callback, new AuthResult(
+                        true,
+                        "Your password has been updated successfully.",
+                        updatedUser == null ? "" : updatedUser.optString("id", ""),
+                        updatedUser == null ? "" : updatedUser.optString("email", ""),
+                        "",
+                        accessToken,
                         false
                 ));
 
