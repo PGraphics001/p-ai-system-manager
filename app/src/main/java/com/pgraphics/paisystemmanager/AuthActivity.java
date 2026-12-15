@@ -702,9 +702,9 @@ public class AuthActivity extends FragmentActivity {
                                 "Enable P AI biometric unlock",
                                 "Verify your identity to enable quick sign-in.",
                                 "Cancel",
-                                outcome -> runOnUiThread(() -> {
+                                (success, errorMessage) -> runOnUiThread(() -> {
                                     if (isFinishing() || isDestroyed()) return;
-                                    if (outcome.success) {
+                                    if (success) {
                                         BiometricLoginManager.setEnabledForUser(
                                                 AuthActivity.this, userId, true);
                                         showMessage("Biometric unlock enabled.");
@@ -860,9 +860,9 @@ public class AuthActivity extends FragmentActivity {
                                                     "Unlock P AI",
                                                     "Verify your identity to continue.",
                                                     "Use password",
-                                                    outcome -> runOnUiThread(() -> {
+                                                    (success, errorMessage) -> runOnUiThread(() -> {
                                                         if (isFinishing() || isDestroyed()) return;
-                                                        if (outcome.success) {
+                                                        if (success) {
                                                             openMainActivity();
                                                         } else {
                                                             showAuthenticationInterface();

@@ -3092,9 +3092,9 @@ public class MainActivity extends FragmentActivity {
                                     enabled ? "Confirm biometric change" : "Enable P AI biometric unlock",
                                     "Verify your identity to continue.",
                                     "Cancel",
-                                    outcome -> runOnUiThread(() -> {
+                                    (success, errorMessage) -> runOnUiThread(() -> {
                                         if (isFinishing() || isDestroyed()) return;
-                                        if (outcome.success) {
+                                        if (success) {
                                             BiometricLoginManager.setEnabledForUser(
                                                     MainActivity.this, userId, !enabled);
                                             showMessage(enabled
