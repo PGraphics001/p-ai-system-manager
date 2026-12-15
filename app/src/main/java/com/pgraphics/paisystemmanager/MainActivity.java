@@ -11,6 +11,9 @@ import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -45,25 +48,25 @@ public class MainActivity extends FragmentActivity {
     // =========================================================
 
     private static final int BACKGROUND =
-            Color.rgb(7, 17, 31);
+            PAITheme.BACKGROUND;
 
     private static final int PANEL =
-            Color.rgb(17, 38, 62);
+            PAITheme.PANEL;
 
     private static final int PANEL_LIGHT =
-            Color.rgb(24, 50, 78);
+            PAITheme.PANEL_LIGHT;
 
     private static final int BLUE =
-            Color.rgb(91, 151, 198);
+            PAITheme.ELECTRIC_BLUE;
 
     private static final int CYAN =
-            Color.rgb(105, 190, 216);
+            PAITheme.CYAN;
 
     private static final int WHITE =
-            Color.rgb(238, 244, 250);
+            PAITheme.ICE_WHITE;
 
     private static final int MUTED =
-            Color.rgb(174, 194, 212);
+            PAITheme.MUTED;
 
     private static final int GREEN =
             Color.rgb(91, 190, 145);
@@ -80,6 +83,8 @@ public class MainActivity extends FragmentActivity {
 
     private TextView storageValue;
     private TextView ramValue;
+    private TextView availableRamValue;
+    private RamGaugeView ramGauge;
     private TextView batteryValue;
     private TextView androidValue;
 
@@ -502,117 +507,58 @@ public class MainActivity extends FragmentActivity {
     // =========================================================
 
     private void buildDeviceOverview() {
+        addSectionTitle("Device Health", "Live readings from your Android device");
 
-        addSectionTitle(
-                "Device Overview",
-                "Your device information"
-        );
+        LinearLayout healthCard = new LinearLayout(this);
+        healthCard.setOrientation(LinearLayout.HORIZONTAL);
+        healthCard.setGravity(Gravity.CENTER_VERTICAL);
+        healthCard.setPadding(dp(12), dp(16), dp(12), dp(16));
+        healthCard.setBackground(roundedBackground(PANEL, 20, PAITheme.ELECTRIC_BLUE));
 
-        LinearLayout firstRow = new LinearLayout(this);
+        FrameLayout gaugeFrame = new FrameLayout(this);
+        ramGauge = new RamGaugeView(this);
+        gaugeFrame.addView(ramGauge, new FrameLayout.LayoutParams(
+                dp(150), dp(150), Gravity.CENTER));
+        healthCard.addView(gaugeFrame, new LinearLayout.LayoutParams(dp(154), dp(154)));
 
-        firstRow.setOrientation(
-                LinearLayout.HORIZONTAL
-        );
+        LinearLayout metrics = new LinearLayout(this);
+        metrics.setOrientation(LinearLayout.VERTICAL);
+        metrics.setPadding(dp(10), dp(2), dp(2), dp(2));
+        healthCard.addView(metrics, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
-        storageValue = createText(
-                "--",
-                23,
-                CYAN,
-                true
-        );
+        availableRamValue = createText("--", 16, CYAN, true);
+        batteryValue = createText("--", 16, CYAN, true);
+        storageValue = createText("--", 16, CYAN, true);
+        androidValue = createText("--", 13, MUTED, true);
 
-        ramValue = createText(
-                "--",
-                23,
-                CYAN,
-                true
-        );
+        addDashboardMetric(metrics, "AVAILABLE RAM", availableRamValue);
+        addDashboardMetric(metrics, "BATTERY LEVEL", batteryValue);
+        addDashboardMetric(metrics, "FREE STORAGE", storageValue);
 
-        firstRow.addView(
-                createInformationCard(
-                        "▤",
-                        "Storage",
-                        storageValue,
-                        "Available space"
-                ),
-                weightedParams()
-        );
+        contentContainer.addView(healthCard, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        firstRow.addView(
-                createInformationCard(
-                        "▦",
-                        "Memory",
-                        ramValue,
-                        "RAM usage"
-                ),
-                weightedParams()
-        );
-
-        contentContainer.addView(firstRow);
-
-        LinearLayout secondRow = new LinearLayout(this);
-
-        secondRow.setOrientation(
-                LinearLayout.HORIZONTAL
-        );
-
-        batteryValue = createText(
-                "--",
-                23,
-                CYAN,
-                true
-        );
-
-        androidValue = createText(
-                "--",
-                23,
-                CYAN,
-                true
-        );
-
-        secondRow.addView(
-                createInformationCard(
-                        "▰",
-                        "Battery",
-                        batteryValue,
-                        "Battery level"
-                ),
-                weightedParams()
-        );
-
-        secondRow.addView(
-                createInformationCard(
-                        "◈",
-                        "Android",
-                        androidValue,
-                        "Operating system"
-                ),
-                weightedParams()
-        );
-
-        LinearLayout.LayoutParams rowParams =
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                );
-
-        rowParams.topMargin = dp(10);
-
-        contentContainer.addView(
-                secondRow,
-                rowParams
-        );
+        healthCard.setOnClickListener(v -> showMemoryInformation());
     }
 
-    // =========================================================
-    // END OF PART 1
-    // =========================================================
+    private void addDashboardMetric(LinearLayout parent, String label, TextView value) {
+        LinearLayout metric = new LinearLayout(this);
+        metric.setOrientation(LinearLayout.VERTICAL);
+        metric.setPadding(0, dp(4), 0, dp(7));
+        TextView heading = createText(label, 9, MUTED, true);
+        heading.setLetterSpacing(0.08f);
+        metric.addView(heading);
+        value.setSingleLine(true);
+        value.setTextSize(16);
+        LinearLayout.LayoutParams valueParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        valueParams.topMargin = dp(2);
+        metric.addView(value, valueParams);
+        parent.addView(metric);
+    }
 
-    // =========================================================
-    // BRANDED ICON TILE
-    // =========================================================
-
-    private View createIconTile(String icon, int iconColor, int size) {
+        private View createIconTile(String icon, int iconColor, int size) {
         FrameLayout tile = new FrameLayout(this);
         tile.setBackground(roundedBackground(PANEL_LIGHT, 12, CYAN));
 
@@ -741,225 +687,73 @@ public class MainActivity extends FragmentActivity {
     // =========================================================
 
     private void buildMaintenanceShortcutCard() {
-
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(15), dp(15), dp(15), dp(15));
-        card.setBackground(roundedBackground(PANEL_LIGHT, 16, CYAN));
+        card.setPadding(dp(16), dp(14), dp(15), dp(14));
+        card.setBackground(roundedBackground(PAITheme.PANEL_LIGHT, 18, PAITheme.CYAN));
         card.setClickable(true);
         card.setFocusable(true);
 
-        LinearLayout.LayoutParams cardParams =
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                );
-        cardParams.topMargin = dp(18);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = dp(16);
 
-        card.addView(
-                createIconTile("⚙", CYAN, 44),
-                new LinearLayout.LayoutParams(dp(44), dp(44))
-        );
+        card.addView(createIconTile("🚀", CYAN, 46),
+                new LinearLayout.LayoutParams(dp(48), dp(48)));
 
         LinearLayout details = new LinearLayout(this);
         details.setOrientation(LinearLayout.VERTICAL);
-
-        LinearLayout.LayoutParams detailsParams =
-                new LinearLayout.LayoutParams(
-                        0,
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        1
-                );
+        LinearLayout.LayoutParams detailsParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         detailsParams.leftMargin = dp(13);
-
-        TextView title = createText(
-                "MAINTENANCE CENTER",
-                14,
-                WHITE,
-                true
-        );
-        details.addView(title);
-
-        TextView description = createText(
-                "Device health, smart diagnostics and safe maintenance",
-                11,
-                MUTED,
-                false
-        );
-        description.setMaxLines(2);
-
-        LinearLayout.LayoutParams descriptionParams =
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                );
-        descriptionParams.topMargin = dp(5);
-        details.addView(description, descriptionParams);
-
-        TextView actionLabel = createText(
-                "OPEN MAINTENANCE DASHBOARD",
-                9,
-                CYAN,
-                true
-        );
-
-        LinearLayout.LayoutParams actionParams =
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                );
-        actionParams.topMargin = dp(8);
-        details.addView(actionLabel, actionParams);
-
+        details.addView(createText("BOOST PERFORMANCE", 15, WHITE, true));
+        TextView subtitle = createText("Clean and optimise your device safely", 11, MUTED, false);
+        LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        subtitleParams.topMargin = dp(4);
+        details.addView(subtitle, subtitleParams);
         card.addView(details, detailsParams);
-
-        TextView arrow = createText(
-                "›",
-                30,
-                CYAN,
-                true
-        );
-        arrow.setGravity(Gravity.CENTER);
-        card.addView(
-                arrow,
-                new LinearLayout.LayoutParams(dp(25), dp(48))
-        );
-
+        card.addView(createText("›", 30, CYAN, true));
         card.setOnClickListener(v -> openTools());
-
-        contentContainer.addView(card, cardParams);
+        contentContainer.addView(card, params);
     }
 
-    // =========================================================
-    // FEATURE SECTION
-    // =========================================================
+        private void buildFeatureSection() {
+        addSectionTitle("Device Tools", "Your essential management controls");
 
-    private void buildFeatureSection() {
+        LinearLayout rowOne = new LinearLayout(this);
+        rowOne.setOrientation(LinearLayout.HORIZONTAL);
+        rowOne.addView(createFeatureCard("✧", "Clean Junk",
+                "Review safe cleanup options", CYAN, this::openAdvancedStorageManagement), weightedParams());
+        rowOne.addView(createFeatureCard("▤", "Storage Manager",
+                "Manage device space", PAITheme.ELECTRIC_BLUE, this::openAdvancedStorageManagement), weightedParams());
+        contentContainer.addView(rowOne);
 
-        addSectionTitle(
-                "Quick Access",
-                "Manage your phone and access P AI tools"
-        );
+        LinearLayout rowTwo = new LinearLayout(this);
+        rowTwo.setOrientation(LinearLayout.HORIZONTAL);
+        rowTwo.addView(createFeatureCard("♨", "Cool Down",
+                "Check battery and device health", CYAN, this::openDeviceManager), weightedParams());
+        rowTwo.addView(createFeatureCard("▥", "System Monitor",
+                "Review live device readings", PAITheme.ELECTRIC_BLUE, this::openDeviceManager), weightedParams());
+        LinearLayout.LayoutParams rowTwoParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rowTwoParams.topMargin = dp(10);
+        contentContainer.addView(rowTwo, rowTwoParams);
 
-        LinearLayout firstRow = new LinearLayout(this);
-
-        firstRow.setOrientation(
-                LinearLayout.HORIZONTAL
-        );
-
-        firstRow.addView(
-                createFeatureCard(
-                        "✦",
-                        "AI Chat",
-                        "Talk with P AI",
-                        CYAN,
-                        this::openChat
-                ),
-                weightedParams()
-        );
-
-        firstRow.addView(
-                createFeatureCard(
-                        "▦",
-                        "App Manager",
-                        "Manage applications",
-                        BLUE,
-                        this::openAppManager
-                ),
-                weightedParams()
-        );
-
-        contentContainer.addView(firstRow);
-
-        LinearLayout secondRow = new LinearLayout(this);
-
-        secondRow.setOrientation(
-                LinearLayout.HORIZONTAL
-        );
-
-        secondRow.addView(
-                createFeatureCard(
-                        "◈",
-                        "Device Manager",
-                        "Device information",
-                        CYAN,
-                        this::openDeviceManager
-                ),
-                weightedParams()
-        );
-
-        secondRow.addView(
-                createFeatureCard(
-                        "♫",
-                        "Voice Assistant",
-                        "Voice features",
-                        BLUE,
-                        this::openVoiceAssistant
-                ),
-                weightedParams()
-        );
-
-        LinearLayout.LayoutParams secondParams =
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                );
-
-        secondParams.topMargin = dp(10);
-
-        contentContainer.addView(
-                secondRow,
-                secondParams
-        );
-
-        LinearLayout thirdRow = new LinearLayout(this);
-
-        thirdRow.setOrientation(
-                LinearLayout.HORIZONTAL
-        );
-
-        thirdRow.addView(
-                createFeatureCard(
-                        "⚙",
-                        "Tools",
-                        "Explore utilities",
-                        CYAN,
-                        this::openTools
-                ),
-                weightedParams()
-        );
-
-        thirdRow.addView(
-                createFeatureCard(
-                        "◉",
-                        "Preferences",
-                        "Personalise P AI",
-                        BLUE,
-                        this::openPreferences
-                ),
-                weightedParams()
-        );
-
-        LinearLayout.LayoutParams thirdParams =
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                );
-
-        thirdParams.topMargin = dp(10);
-
-        contentContainer.addView(
-                thirdRow,
-                thirdParams
-        );
+        LinearLayout rowThree = new LinearLayout(this);
+        rowThree.setOrientation(LinearLayout.HORIZONTAL);
+        rowThree.addView(createFeatureCard("⚙", "Maintenance Centre",
+                "Scan and maintain your device", CYAN, this::openTools), weightedParams());
+        rowThree.addView(createFeatureCard("▦", "App Manager",
+                "Manage installed applications", PAITheme.ELECTRIC_BLUE, this::openAppManager), weightedParams());
+        LinearLayout.LayoutParams rowThreeParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rowThreeParams.topMargin = dp(10);
+        contentContainer.addView(rowThree, rowThreeParams);
     }
 
-    // =========================================================
-    // FEATURE CARD
-    // =========================================================
-
-    private View createFeatureCard(
+        private View createFeatureCard(
             String icon,
             String title,
             String description,
@@ -1263,212 +1057,76 @@ public class MainActivity extends FragmentActivity {
     // =========================================================
 
     private void showNavigationDrawer() {
-
         final String[] menuItems = {
-                "Dashboard",
-                "AI Chat",
-                "App Manager",
-                "Device Manager",
-                "Voice Assistant",
-                "Tools",
-                "Account Settings",
-                "Preferences",
-                "Update Manager",
-                "Help and About",
-                "Log Out"
+                "Dashboard", "App Manager", "Device Manager", "Voice Assistant",
+                "Tools", "Account Settings", "Preferences", "Update Manager",
+                "Help and About", "Log Out"
         };
 
-        AlertDialog.Builder builder =
-                new AlertDialog.Builder(this);
-
         LinearLayout drawer = new LinearLayout(this);
-
-        drawer.setOrientation(
-                LinearLayout.VERTICAL
-        );
-
-        drawer.setPadding(
-                dp(18),
-                dp(22),
-                dp(18),
-                dp(15)
-        );
-
+        drawer.setOrientation(LinearLayout.VERTICAL);
+        drawer.setPadding(dp(18), dp(22), dp(18), dp(15));
         drawer.setBackground(PAITheme.createTechBackground());
 
         ImageView logo = new ImageView(this);
-
-        logo.setImageResource(
-                R.drawable.p_ai_launcher
-        );
-
-        logo.setScaleType(
-                ImageView.ScaleType.FIT_CENTER
-        );
-
-        LinearLayout.LayoutParams logoParams =
-                new LinearLayout.LayoutParams(
-                        dp(90),
-                        dp(90)
-                );
-
+        logo.setImageResource(R.drawable.p_ai_launcher);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(90), dp(90));
         logoParams.gravity = Gravity.CENTER_HORIZONTAL;
-
         drawer.addView(logo, logoParams);
 
-        TextView heading = createText(
-                "P AI SYSTEM MANAGER",
-                17,
-                WHITE,
-                true
-        );
-
+        TextView heading = createText("P AI SYSTEM MANAGER", 17, WHITE, true);
         heading.setGravity(Gravity.CENTER);
-
-        LinearLayout.LayoutParams headingParams =
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                );
-
+        LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         headingParams.topMargin = dp(7);
-
         headingParams.bottomMargin = dp(18);
-
         drawer.addView(heading, headingParams);
 
-        AlertDialog dialog = builder.create();
-
+        AlertDialog dialog = new AlertDialog.Builder(this).create();
         for (int i = 0; i < menuItems.length; i++) {
-
             final int selectedIndex = i;
-
-            TextView menuItem = createText(
-                    menuItems[i],
-                    14,
-                    i == 10 ? Color.rgb(255, 125, 135) : WHITE,
-                    i == 0 || i == 10
-            );
-
-            menuItem.setGravity(
-                    Gravity.CENTER_VERTICAL
-            );
-
-            menuItem.setPadding(
-                    dp(14),
-                    dp(13),
-                    dp(10),
-                    dp(13)
-            );
-
-            menuItem.setBackground(
-                    roundedBackground(
-                            i == 10 ? Color.rgb(105, 35, 85) : PANEL,
-                            10,
-                            i == 10 ? Color.rgb(255, 125, 135) : PANEL
-                    )
-            );
-
-            LinearLayout.LayoutParams itemParams =
-                    new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT
-                    );
-
-            itemParams.bottomMargin = dp(6);
-
-            drawer.addView(menuItem, itemParams);
-
-            menuItem.setOnClickListener(v -> {
-
+            TextView item = createText(menuItems[i], 14,
+                    i == 9 ? Color.rgb(255, 125, 135) : WHITE, i == 0 || i == 9);
+            item.setGravity(Gravity.CENTER_VERTICAL);
+            item.setPadding(dp(14), dp(13), dp(10), dp(13));
+            item.setBackground(roundedBackground(
+                    i == 9 ? Color.rgb(105, 35, 85) : PANEL, 12,
+                    i == 9 ? Color.rgb(255, 125, 135) : PAITheme.ELECTRIC_BLUE));
+            LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            itemParams.bottomMargin = dp(7);
+            drawer.addView(item, itemParams);
+            item.setOnClickListener(v -> {
                 dialog.dismiss();
-
                 handleDrawerSelection(selectedIndex);
             });
         }
 
-        ScrollView drawerScroll = new ScrollView(this);
-
-        drawerScroll.addView(drawer);
-
-        dialog.setView(
-                drawerScroll,
-                dp(12),
-                dp(8),
-                dp(12),
-                dp(8)
-        );
-
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(drawer);
+        dialog.setView(scroll, dp(12), dp(8), dp(12), dp(8));
         dialog.show();
         PAITheme.styleDialog(dialog, false);
     }
 
-    // =========================================================
-    // END OF PART 2
-    // =========================================================
-
-    // =========================================================
-    // DRAWER NAVIGATION ACTIONS
-    // =========================================================
-
-    private void handleDrawerSelection(int position) {
-
+        private void handleDrawerSelection(int position) {
         switch (position) {
-
-            case 0:
-                showDashboard();
-                break;
-
-            case 1:
-                openChat();
-                break;
-
-            case 2:
-                openAppManager();
-                break;
-
-            case 3:
-                openDeviceManager();
-                break;
-
-            case 4:
-                openVoiceAssistant();
-                break;
-
-            case 5:
-                openTools();
-                break;
-
-            case 6:
-                openAccountSettings();
-                break;
-
-            case 7:
-                openPreferences();
-                break;
-
-            case 8:
-                UpdateManager.checkForUpdates(this);
-                break;
-
-            case 9:
-                showHelpAndAbout();
-                break;
-
-            case 10:
-                showLogoutNotice();
-                break;
-
-            default:
-                break;
+            case 0: showDashboard(); break;
+            case 1: openAppManager(); break;
+            case 2: openDeviceManager(); break;
+            case 3: openVoiceAssistant(); break;
+            case 4: openTools(); break;
+            case 5: openAccountSettings(); break;
+            case 6: openPreferences(); break;
+            case 7: UpdateManager.checkForUpdates(this); break;
+            case 8: showHelpAndAbout(); break;
+            case 9: showLogoutNotice(); break;
+            default: break;
         }
     }
 
-    // =========================================================
-    // DASHBOARD NAVIGATION
-    // =========================================================
-
-    private void showDashboard() {
+        private void showDashboard() {
 
         Toast.makeText(
                 this,
@@ -3007,9 +2665,7 @@ public class MainActivity extends FragmentActivity {
         addSettingsRow(appearance, "◐", "Chat theme and appearance",
                 "Choose dark, light or system appearance", this::showChatThemeSettings, true);
 
-        LinearLayout assistant = addSettingsSection(content, "AI & VOICE");
-        addSettingsRow(assistant, "✦", "AI Assistant",
-                "Open your P AI assistant", this::openChat, false);
+        LinearLayout assistant = addSettingsSection(content, "VOICE & ASSISTANCE");
         addSettingsRow(assistant, "♫", "Voice settings",
                 "Microphone access and speech input", this::showVoiceSettingsDialog, true);
 
@@ -3945,13 +3601,15 @@ public class MainActivity extends FragmentActivity {
                     ? (int) ((used * 100L) / total)
                     : 0;
 
-            ramValue.setText(
-                    percentage + "%"
-            );
+            ramValue.setText(percentage + "%");
+            if (ramGauge != null) ramGauge.setPercentage(percentage);
+            if (availableRamValue != null) availableRamValue.setText(formatStorage(available));
 
         } catch (Exception e) {
 
             ramValue.setText("--");
+            if (ramGauge != null) ramGauge.setPercentage(-1);
+            if (availableRamValue != null) availableRamValue.setText("--");
         }
     }
 
