@@ -826,65 +826,60 @@ public class MainActivity extends FragmentActivity {
     // =========================================================
 
     private void buildBottomNavigation() {
-
         LinearLayout navigation = new LinearLayout(this);
-
-        navigation.setOrientation(
-                LinearLayout.HORIZONTAL
-        );
-
-        navigation.setGravity(
-                Gravity.CENTER_VERTICAL
-        );
-
+        navigation.setOrientation(LinearLayout.HORIZONTAL);
+        navigation.setGravity(Gravity.CENTER_VERTICAL);
         navigation.setBackground(PAITheme.createTechBarBackground());
+        navigation.setPadding(dp(4), dp(8), dp(4), dp(8));
 
-        navigation.setPadding(
-                dp(5),
-                dp(8),
-                dp(5),
-                dp(8)
-        );
+        addBottomItem(navigation, "⌂", "Home", true, this::showDashboard);
+        addBottomItem(navigation, "◌", "Chat", false, this::openChat);
+        addBottomItem(navigation, "◷", "History", false, this::openChatHistory);
+        addBottomItem(navigation, "⬡", "Security", false, this::showSecurityCenter);
+        addBottomItem(navigation, "⋯", "More", false, this::showNavigationDrawer);
 
-        addBottomItem(
-                navigation,
-                "⌂",
-                "Home",
-                true,
-                this::showDashboard
-        );
+        mainLayout.addView(navigation, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(66)));
+    }
 
-        addBottomItem(
-                navigation,
-                "◌",
-                "Chat",
-                false,
-                this::openChat
-        );
+    private void openChatHistory() {
+        try {
+            Intent intent = new Intent();
+            intent.setClassName(this, getPackageName() + ".ChatActivity");
+            intent.putExtra("open_history", true);
+            startActivity(intent);
+        } catch (Exception exception) {
+            showMessage("P AI conversation history could not be opened.");
+        }
+    }
 
-        addBottomItem(
-                navigation,
-                "▦",
-                "Tools",
-                false,
-                this::openTools
-        );
-
-        addBottomItem(
-                navigation,
-                "⚙",
-                "Settings",
-                false,
-                this::openPreferences
-        );
-
-        mainLayout.addView(
-                navigation,
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        dp(66)
-                )
-        );
+    private void showSecurityCenter() {
+        String[] actions = {
+                "Biometric unlock",
+                "Privacy and security",
+                "Android app permissions"
+        };
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("P AI SECURITY CENTRE")
+                .setItems(actions, (created, which) -> {
+                    if (which == 0) {
+                        manageBiometricUnlock();
+                    } else if (which == 1) {
+                        showPrivacyInformation();
+                    } else if (which == 2) {
+                        try {
+                            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.parse("package:" + getPackageName()));
+                            startActivity(intent);
+                        } catch (Exception exception) {
+                            showMessage("Android app permissions could not be opened.");
+                        }
+                    }
+                })
+                .setNegativeButton("CLOSE", null)
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, false);
     }
 
     private void addBottomItem(
