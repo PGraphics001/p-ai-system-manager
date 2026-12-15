@@ -29,11 +29,11 @@ public class AuthActivity extends FragmentActivity {
 
     private static final String TAG = "PAI_AUTH";
 
-    private static final int BLUE = Color.rgb(91, 151, 198);
-    private static final int CYAN = Color.rgb(105, 190, 216);
-    private static final int BACKGROUND = Color.rgb(7, 17, 31);
-    private static final int WHITE = Color.rgb(238, 244, 250);
-    private static final int MUTED = Color.rgb(174, 194, 212);
+    private static final int BLUE = PAITheme.ELECTRIC_BLUE;
+    private static final int CYAN = PAITheme.CYAN;
+    private static final int BACKGROUND = PAITheme.BACKGROUND;
+    private static final int WHITE = PAITheme.ICE_WHITE;
+    private static final int MUTED = PAITheme.MUTED;
 
     private static final long STARTUP_ANIMATION_DURATION_MS = 2200L;
     private static final long NO_SESSION_SPLASH_DELAY_MS =
