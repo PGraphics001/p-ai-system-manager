@@ -633,17 +633,6 @@ public class MainActivity extends FragmentActivity {
         rowTwoParams.topMargin = dp(10);
         contentContainer.addView(rowTwo, rowTwoParams);
 
-        LinearLayout rowThree = new LinearLayout(this);
-        rowThree.setOrientation(LinearLayout.HORIZONTAL);
-        rowThree.addView(createFeatureCard("▦", "App Manager",
-                "Manage installed applications", CYAN, this::openAppManager), weightedParams());
-        rowThree.addView(createFeatureCard("♫", "Voice Assistant",
-                "Voice and speech controls", PAITheme.ELECTRIC_BLUE,
-                this::openVoiceAssistant), weightedParams());
-        LinearLayout.LayoutParams rowThreeParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rowThreeParams.topMargin = dp(10);
-        contentContainer.addView(rowThree, rowThreeParams);
     }
 
         private View createFeatureCard(
@@ -957,9 +946,8 @@ public class MainActivity extends FragmentActivity {
 
     private void showNavigationDrawer() {
         final String[] menuItems = {
-                "Dashboard", "App Manager", "Device Manager", "Voice Assistant",
-                "Tools", "Account Settings", "Preferences", "Update Manager",
-                "Help and About", "Log Out"
+                "Dashboard", "App Manager", "Device Manager", "Tools", "Account Settings",
+                "Preferences", "Update Manager", "Help and About", "Log Out"
         };
 
         LinearLayout drawer = new LinearLayout(this);
@@ -1014,13 +1002,12 @@ public class MainActivity extends FragmentActivity {
             case 0: showDashboard(); break;
             case 1: openAppManager(); break;
             case 2: openDeviceManager(); break;
-            case 3: openVoiceAssistant(); break;
-            case 4: openTools(); break;
-            case 5: openAccountSettings(); break;
-            case 6: openPreferences(); break;
-            case 7: UpdateManager.checkForUpdates(this); break;
-            case 8: showHelpAndAbout(); break;
-            case 9: showLogoutNotice(); break;
+            case 3: openTools(); break;
+            case 4: openAccountSettings(); break;
+            case 5: openPreferences(); break;
+            case 6: UpdateManager.checkForUpdates(this); break;
+            case 7: showHelpAndAbout(); break;
+            case 8: showLogoutNotice(); break;
             default: break;
         }
     }
@@ -1055,7 +1042,7 @@ public class MainActivity extends FragmentActivity {
 
             Toast.makeText(
                     this,
-                    "The AI Chat screen is being integrated.",
+                    "P AI Chat could not be opened. Please try again.",
                     Toast.LENGTH_LONG
             ).show();
         }
@@ -1664,23 +1651,6 @@ public class MainActivity extends FragmentActivity {
 
     // =========================================================
     // VOICE ASSISTANT
-    // =========================================================
-
-    private void openVoiceAssistant() {
-
-        // Manual voice input is already available inside AI Chat.
-        // Do not start background listening or a foreground microphone service here.
-        openChat();
-
-        Toast.makeText(
-                this,
-                "In AI Chat, tap the microphone button to speak to P AI.",
-                Toast.LENGTH_LONG
-        ).show();
-    }
-
-    // =========================================================
-    // TOOLS
     // =========================================================
 
     private void openTools() {
@@ -2679,12 +2649,11 @@ public class MainActivity extends FragmentActivity {
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("VOICE & MICROPHONE")
                 .setMessage(
-                        "P AI supports speech input from the microphone button inside AI Chat. "
-                                + "Android may ask for microphone permission when you use this feature. "
-                                + "You can deny permission and continue typing messages. "
-                                + "This Settings option does not start background wake-word listening.")
-                .setPositiveButton("OPEN AI CHAT", (created, which) -> openChat())
-                .setNegativeButton("CLOSE", null)
+                        "Voice input is available from the Chat tab. Open Chat and tap the microphone button. "
+                                + "Android may ask for microphone permission when you use speech input. "
+                                + "You can deny permission and continue typing. "
+                                + "This setting does not start background wake-word listening.")
+                .setPositiveButton("CLOSE", null)
                 .create();
         dialog.show();
         PAITheme.styleDialog(dialog, false);
