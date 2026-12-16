@@ -131,6 +131,9 @@ public class MainActivity extends FragmentActivity {
         long bytesHashed;
         boolean documentLimitReached;
         boolean byteLimitReached;
+        int malwareSignatureMatches;
+        int testPatternMatches;
+        final List<String> detections = new ArrayList<>();
         final List<String> sampleFingerprints = new ArrayList<>();
     }
 
@@ -3520,6 +3523,10 @@ public class MainActivity extends FragmentActivity {
                             pending.clear();
                             break;
                         }
+                        if (childId == null) {
+                            result.unreadableFiles++;
+                            continue;
+                        }
                         Uri fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId);
                         try (InputStream input = getContentResolver().openInputStream(fileUri)) {
                             if (input == null) {
@@ -3551,13 +3558,29 @@ public class MainActivity extends FragmentActivity {
                             }
                             result.bytesHashed += fileBytes;
                             result.filesHashed++;
-                            if (result.sampleFingerprints.size() < 12) {
-                                StringBuilder hex = new StringBuilder();
-                                for (byte value : digest.digest()) {
-                                    hex.append(String.format(java.util.Locale.US, "%02x",
-                                            value & 0xff));
+                            StringBuilder hex = new StringBuilder();
+                            for (byte value : digest.digest()) {
+                                hex.append(String.format(java.util.Locale.US, "%02x",
+                                        value & 0xff));
+                            }
+                            String sha256 = hex.toString();
+                            MalwareSignatureDatabase.Signature signature =
+                                    MalwareSignatureDatabase.findBySha256(sha256);
+                            if (signature != null) {
+                                if (signature.isMalware()) {
+                                    result.malwareSignatureMatches++;
+                                } else {
+                                    result.testPatternMatches++;
                                 }
-                                result.sampleFingerprints.add(name + "\nSHA-256: " + hex);
+                                if (result.detections.size() < 30) {
+                                    result.detections.add(name + " — "
+                                            + signature.getClassification() + ": "
+                                            + signature.getName() + "\nSHA-256: " + sha256
+                                            + "\n" + signature.getDescription());
+                                }
+                            }
+                            if (result.sampleFingerprints.size() < 12) {
+                                result.sampleFingerprints.add(name + "\nSHA-256: " + sha256);
                             }
                         } catch (Exception fileException) {
                             result.unreadableFiles++;
@@ -3584,7 +3607,19 @@ public class MainActivity extends FragmentActivity {
                 .append("Folders visited: ").append(result.foldersFound).append("\n")
                 .append("Data read: ").append(formatStorage(result.bytesHashed)).append("\n")
                 .append("Files not read: ").append(result.unreadableFiles).append("\n")
-                .append("Folders inaccessible: ").append(result.inaccessibleFolders);
+                .append("Folders inaccessible: ").append(result.inaccessibleFolders)
+                .append("\n\nLOCAL SIGNATURE DATABASE: ")
+                .append(MalwareSignatureDatabase.VERSION)
+                .append("\nConfirmed malware signatures: ")
+                .append(MalwareSignatureDatabase.getConfirmedMalwareCount())
+                .append("\nKnown malware matches: ").append(result.malwareSignatureMatches)
+                .append("\nAntivirus test-pattern matches: ").append(result.testPatternMatches);
+        if (!result.detections.isEmpty()) {
+            report.append("\n\nSIGNATURE MATCH DETAILS");
+            for (String detection : result.detections) {
+                report.append("\n\n").append(detection);
+            }
+        }
         if (result.documentLimitReached) {
             report.append("\nDocument/depth safety limit reached.");
         }
@@ -3597,7 +3632,7 @@ public class MainActivity extends FragmentActivity {
                 report.append("\n\n").append(fingerprint);
             }
         }
-        report.append("\n\nIMPORTANT: This first scanner stage reads accessible file contents and calculates SHA-256 fingerprints. It does not yet compare them with a trusted malware-signature database, so it cannot label files clean or infected. No files were changed, deleted, installed or uploaded. Android-protected app data and system areas are outside this scan.");
+        report.append("\n\nDETECTION LIMITS: P AI now compares SHA-256 fingerprints with its local signature catalog. The current catalog contains the harmless EICAR antivirus test pattern only and has zero confirmed malware signatures. Therefore, this build validates exact signature matching but is not yet able to identify real malware from a threat-intelligence feed. A file with no match is UNKNOWN, not certified clean. No files were changed, deleted, installed or uploaded. Android-protected app data and system areas are outside this scan.");
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("P AI DEVICE FILE SCAN")
                 .setMessage(report.toString())
