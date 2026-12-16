@@ -881,8 +881,7 @@ public class AuthActivity extends FragmentActivity {
                                             ? "Unknown session restoration error."
                                             : result.message;
                                     Log.e(TAG, "Saved session restoration failed: " + reason);
-                                    showAuthenticationInterface();
-                                    showMessage("Your saved session could not be restored. Please sign in again. " + reason);
+                                    handleSessionRestoreFailure(reason);
                                 }
                             });
                         }
@@ -896,6 +895,75 @@ public class AuthActivity extends FragmentActivity {
                         "Your saved session could not be restored. Please sign in again.");
             }
         }
+    }
+
+    /**
+     * A temporary network failure while refreshing Supabase must not
+     * immediately discard an otherwise readable, encrypted local session.
+     * If this account has biometric unlock enabled, allow its owner to verify
+     * locally and enter the app. Authenticated API calls will still refresh
+     * and validate the session with Supabase when connectivity returns.
+     */
+    private void handleSessionRestoreFailure(String reason) {
+        String normalizedReason = reason == null
+                ? "" : reason.toLowerCase(java.util.Locale.US);
+
+        boolean temporaryNetworkFailure =
+                normalizedReason.contains("unable to resolve host")
+                || normalizedReason.contains("failed to connect")
+                || normalizedReason.contains("connection reset")
+                || normalizedReason.contains("connection refused")
+                || normalizedReason.contains("network is unreachable")
+                || normalizedReason.contains("timed out")
+                || normalizedReason.contains("timeout")
+                || normalizedReason.contains("socket")
+                || normalizedReason.contains("no address associated with hostname")
+                || normalizedReason.contains("software caused connection abort");
+
+        if (!temporaryNetworkFailure) {
+            showAuthenticationInterface();
+            showMessage("Your saved session could not be restored. Please sign in again. " + reason);
+            return;
+        }
+
+        sessionManager.getSavedAccount(localAccount -> {
+            if (isFinishing() || isDestroyed() || navigationStarted) return;
+
+            if (localAccount == null || !localAccount.success
+                    || !BiometricLoginManager.isEnabledForUser(
+                            AuthActivity.this, localAccount.userId)) {
+                showAuthenticationInterface();
+                showMessage("Your saved session could not be restored. Please sign in again. " + reason);
+                return;
+            }
+
+            if (!BiometricLoginManager.isAvailable(AuthActivity.this)) {
+                BiometricLoginManager.setEnabledForUser(
+                        AuthActivity.this, localAccount.userId, false);
+                showAuthenticationInterface();
+                showMessage("Biometric unlock is unavailable. Please sign in with your password.");
+                return;
+            }
+
+            updateStartupStatus("Verify your identity to unlock P AI...");
+
+            BiometricLoginManager.authenticate(
+                    AuthActivity.this,
+                    "Unlock P AI",
+                    "Verify your identity to continue.",
+                    "Use password",
+                    (success, errorMessage) -> runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed() || navigationStarted) return;
+
+                        if (success) {
+                            openMainActivity();
+                        } else {
+                            showAuthenticationInterface();
+                            showMessage("Biometric verification was not completed. Sign in with your password.");
+                        }
+                    })
+            );
+        });
     }
 
     // =========================================================
