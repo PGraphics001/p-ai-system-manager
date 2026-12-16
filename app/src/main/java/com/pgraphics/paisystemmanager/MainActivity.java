@@ -756,18 +756,21 @@ public class MainActivity extends FragmentActivity {
 
     private void showSecurityCenter() {
         String[] actions = {
+                "Run app permission audit",
                 "Biometric unlock",
                 "Privacy and security",
-                "Android app permissions"
+                "P AI app permissions"
         };
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("P AI SECURITY CENTRE")
                 .setItems(actions, (created, which) -> {
                     if (which == 0) {
-                        manageBiometricUnlock();
+                        showAppPermissionAudit();
                     } else if (which == 1) {
-                        showPrivacyInformation();
+                        manageBiometricUnlock();
                     } else if (which == 2) {
+                        showPrivacyInformation();
+                    } else if (which == 3) {
                         try {
                             Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                     Uri.parse("package:" + getPackageName()));
@@ -781,6 +784,117 @@ public class MainActivity extends FragmentActivity {
                 .create();
         dialog.show();
         PAITheme.styleDialog(dialog, false);
+    }
+
+    /**
+     * Audits granted sensitive permissions for launchable apps visible to this app.
+     * Android package-visibility rules mean this is not a whole-device malware scan.
+     * This audit is read-only: it does not change permissions or uninstall apps.
+     */
+    private void showAppPermissionAudit() {
+        try {
+            Intent launcherIntent = new Intent(Intent.ACTION_MAIN);
+            launcherIntent.addCategory(Intent.CATEGORY_LAUNCHER);
+            List<android.content.pm.ResolveInfo> launchableApps =
+                    getPackageManager().queryIntentActivities(launcherIntent, 0);
+
+            Set<String> auditedPackages = new HashSet<>();
+            StringBuilder findings = new StringBuilder();
+            int appsChecked = 0;
+            int appsWithSensitiveAccess = 0;
+
+            for (android.content.pm.ResolveInfo resolveInfo : launchableApps) {
+                if (resolveInfo.activityInfo == null) continue;
+                String packageName = resolveInfo.activityInfo.packageName;
+                if (!auditedPackages.add(packageName)) continue;
+
+                try {
+                    android.content.pm.PackageInfo packageInfo =
+                            getPackageManager().getPackageInfo(
+                                    packageName, PackageManager.GET_PERMISSIONS);
+                    appsChecked++;
+
+                    String[] requested = packageInfo.requestedPermissions;
+                    int[] flags = packageInfo.requestedPermissionsFlags;
+                    if (requested == null || flags == null) continue;
+
+                    ArrayList<String> grantedSensitive = new ArrayList<>();
+                    for (int i = 0; i < requested.length; i++) {
+                        if (i >= flags.length
+                                || (flags[i] & android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED) == 0) {
+                            continue;
+                        }
+                        String permission = requested[i];
+                        if (isSensitiveRuntimePermission(permission)) {
+                            grantedSensitive.add(permissionLabel(permission));
+                        }
+                    }
+
+                    if (!grantedSensitive.isEmpty()) {
+                        appsWithSensitiveAccess++;
+                        String appName = resolveInfo.loadLabel(getPackageManager()).toString();
+                        findings.append("• ").append(appName).append("\n  ")
+                                .append(android.text.TextUtils.join(", ", grantedSensitive))
+                                .append("\n\n");
+                    }
+                } catch (PackageManager.NameNotFoundException ignored) {
+                    // An app may be removed while the audit is running.
+                } catch (RuntimeException ignored) {
+                    // Skip packages Android does not allow this app to inspect.
+                }
+            }
+
+            StringBuilder report = new StringBuilder();
+            report.append("READ-ONLY PERMISSION AUDIT\n\n")
+                    .append("Launchable apps checked: ").append(appsChecked).append("\n")
+                    .append("Apps with granted sensitive permissions: ")
+                    .append(appsWithSensitiveAccess).append("\n\n");
+
+            if (findings.length() == 0) {
+                report.append("No granted sensitive permissions were identified in the apps Android allowed P AI to inspect.");
+            } else {
+                report.append("GRANTED SENSITIVE PERMISSIONS\n\n").append(findings);
+            }
+
+            report.append("\nThis is a permission review, not a malware scan. Android may hide some installed packages from third-party apps. Review whether each permission is appropriate for that app. P AI has not changed any settings.");
+            showInformationDialog("P AI APP SECURITY AUDIT", report.toString());
+        } catch (Exception exception) {
+            showMessage("The app permission audit could not be completed. Please try again.");
+        }
+    }
+
+    private boolean isSensitiveRuntimePermission(String permission) {
+        return permission != null && (
+                permission.equals(Manifest.permission.CAMERA)
+                || permission.equals(Manifest.permission.RECORD_AUDIO)
+                || permission.equals(Manifest.permission.ACCESS_FINE_LOCATION)
+                || permission.equals(Manifest.permission.ACCESS_COARSE_LOCATION)
+                || permission.equals(Manifest.permission.READ_CONTACTS)
+                || permission.equals(Manifest.permission.WRITE_CONTACTS)
+                || permission.equals(Manifest.permission.READ_CALL_LOG)
+                || permission.equals(Manifest.permission.WRITE_CALL_LOG)
+                || permission.equals(Manifest.permission.CALL_PHONE)
+                || permission.equals(Manifest.permission.READ_SMS)
+                || permission.equals(Manifest.permission.SEND_SMS)
+                || permission.equals(Manifest.permission.RECEIVE_SMS)
+                || permission.equals(Manifest.permission.READ_CALENDAR)
+                || permission.equals(Manifest.permission.WRITE_CALENDAR)
+                || permission.equals(Manifest.permission.BODY_SENSORS)
+                || permission.equals("android.permission.BLUETOOTH_SCAN")
+                || permission.equals("android.permission.BLUETOOTH_CONNECT"));
+    }
+
+    private String permissionLabel(String permission) {
+        if (permission.contains("CAMERA")) return "Camera";
+        if (permission.contains("RECORD_AUDIO")) return "Microphone";
+        if (permission.contains("LOCATION")) return "Location";
+        if (permission.contains("CONTACTS")) return "Contacts";
+        if (permission.contains("CALL_LOG") || permission.contains("CALL_PHONE")) return "Calls";
+        if (permission.contains("SMS")) return "SMS";
+        if (permission.contains("CALENDAR")) return "Calendar";
+        if (permission.contains("BODY_SENSORS")) return "Body sensors";
+        if (permission.contains("BLUETOOTH")) return "Nearby devices";
+        return permission;
     }
 
     private void addBottomItem(
