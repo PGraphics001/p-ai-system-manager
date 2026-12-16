@@ -95,6 +95,10 @@ public class MainActivity extends FragmentActivity {
     private String pendingFullChargeAlarmAction;
     private static final int REQUEST_STORAGE_TREE = 2104;
     private static final int REQUEST_APK_INSPECTION = 2105;
+    private static final int REQUEST_DEVICE_FILE_SCAN = 2106;
+    private static final int MAX_DEVICE_SCAN_DOCUMENTS = 3000;
+    private static final long MAX_DEVICE_SCAN_BYTES = 512L * 1024L * 1024L;
+    private static final long MAX_DEVICE_SCAN_FILE_BYTES = 100L * 1024L * 1024L;
     private static final int MAX_STORAGE_SCAN_DOCUMENTS = 12000;
     private static final int MAX_STORAGE_SCAN_DEPTH = 20;
 
@@ -115,6 +119,19 @@ public class MainActivity extends FragmentActivity {
         int inaccessibleFolders;
         boolean limitReached;
         final List<StorageScanEntry> largestFiles = new ArrayList<>();
+    }
+
+
+    private static class DeviceFileScanResult {
+        int filesFound;
+        int filesHashed;
+        int foldersFound;
+        int unreadableFiles;
+        int inaccessibleFolders;
+        long bytesHashed;
+        boolean documentLimitReached;
+        boolean byteLimitReached;
+        final List<String> sampleFingerprints = new ArrayList<>();
     }
 
     // =========================================================
@@ -760,6 +777,7 @@ public class MainActivity extends FragmentActivity {
     private void showSecurityCenter() {
         String[] actions = {
                 "Installed-app security overview",
+                "Scan a selected device folder",
                 "Inspect selected APK file",
                 "Biometric unlock",
                 "Privacy and security",
@@ -771,12 +789,14 @@ public class MainActivity extends FragmentActivity {
                     if (which == 0) {
                         showAppPermissionAudit();
                     } else if (which == 1) {
-                        openApkInspectionPicker();
+                        openDeviceFileScanPicker();
                     } else if (which == 2) {
-                        manageBiometricUnlock();
+                        openApkInspectionPicker();
                     } else if (which == 3) {
-                        showPrivacyInformation();
+                        manageBiometricUnlock();
                     } else if (which == 4) {
+                        showPrivacyInformation();
+                    } else if (which == 5) {
                         try {
                             Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                     Uri.parse("package:" + getPackageName()));
@@ -3359,6 +3379,13 @@ public class MainActivity extends FragmentActivity {
             return;
         }
 
+        if (requestCode == REQUEST_DEVICE_FILE_SCAN) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                startDeviceFileScan(data);
+            }
+            return;
+        }
+
         if (requestCode != REQUEST_STORAGE_TREE || resultCode != RESULT_OK
                 || data == null || data.getData() == null) {
             return;
@@ -3382,6 +3409,204 @@ public class MainActivity extends FragmentActivity {
             StorageScanResult result = scanSelectedStorageTree(treeUri);
             runOnUiThread(() -> showStorageScanResults(result));
         }, "PAI-Storage-Scanner").start();
+    }
+
+
+    /**
+     * Starts a read-only content scan inside a folder explicitly selected by the user.
+     * This computes file fingerprints and coverage; it does not claim malware detection
+     * until trusted threat definitions are integrated.
+     */
+    private void openDeviceFileScanPicker() {
+        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try {
+            startActivityForResult(picker, REQUEST_DEVICE_FILE_SCAN);
+        } catch (Exception exception) {
+            showMessage("Android could not open the folder picker.");
+        }
+    }
+
+    private void startDeviceFileScan(Intent data) {
+        Uri treeUri = data.getData();
+        int grantedFlags = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
+        try {
+            getContentResolver().takePersistableUriPermission(treeUri, grantedFlags);
+        } catch (Exception exception) {
+            android.util.Log.w("PAI_DEVICE_SCAN",
+                    "Could not persist folder access; using the temporary permission.", exception);
+        }
+        showMessage("P AI is reading the selected folder. Please wait.");
+        new Thread(() -> {
+            DeviceFileScanResult result = scanSelectedDeviceFolder(treeUri);
+            runOnUiThread(() -> showDeviceFileScanReport(result));
+        }, "PAI-Device-File-Scan").start();
+    }
+
+    private DeviceFileScanResult scanSelectedDeviceFolder(Uri treeUri) {
+        DeviceFileScanResult result = new DeviceFileScanResult();
+        ArrayDeque<StorageScanNode> pending = new ArrayDeque<>();
+        Set<String> visited = new HashSet<>();
+        try {
+            String rootId = DocumentsContract.getTreeDocumentId(treeUri);
+            Uri rootUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId);
+            pending.add(new StorageScanNode(rootUri, 0));
+            visited.add(rootId);
+        } catch (Exception exception) {
+            result.inaccessibleFolders++;
+            return result;
+        }
+
+        String[] projection = {
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_SIZE
+        };
+        int documents = 0;
+        while (!pending.isEmpty()) {
+            StorageScanNode node = pending.removeFirst();
+            if (node.depth > MAX_STORAGE_SCAN_DEPTH) {
+                result.documentLimitReached = true;
+                continue;
+            }
+            try {
+                String parentId = DocumentsContract.getDocumentId(node.documentUri);
+                Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+                        treeUri, parentId);
+                try (Cursor cursor = getContentResolver().query(
+                        childrenUri, projection, null, null, null)) {
+                    if (cursor == null) {
+                        result.inaccessibleFolders++;
+                        continue;
+                    }
+                    int idCol = cursor.getColumnIndex(
+                            DocumentsContract.Document.COLUMN_DOCUMENT_ID);
+                    int mimeCol = cursor.getColumnIndex(
+                            DocumentsContract.Document.COLUMN_MIME_TYPE);
+                    int nameCol = cursor.getColumnIndex(
+                            DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+                    int sizeCol = cursor.getColumnIndex(
+                            DocumentsContract.Document.COLUMN_SIZE);
+                    while (cursor.moveToNext()) {
+                        documents++;
+                        if (documents > MAX_DEVICE_SCAN_DOCUMENTS) {
+                            result.documentLimitReached = true;
+                            pending.clear();
+                            break;
+                        }
+                        String childId = idCol >= 0 ? cursor.getString(idCol) : null;
+                        String mime = mimeCol >= 0 ? cursor.getString(mimeCol) : null;
+                        String name = nameCol >= 0 ? cursor.getString(nameCol) : "Unnamed file";
+                        long reportedSize = sizeCol >= 0 && !cursor.isNull(sizeCol)
+                                ? Math.max(0L, cursor.getLong(sizeCol)) : -1L;
+                        if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                            result.foldersFound++;
+                            if (childId != null && visited.add(childId)) {
+                                Uri childUri = DocumentsContract.buildDocumentUriUsingTree(
+                                        treeUri, childId);
+                                pending.addLast(new StorageScanNode(childUri, node.depth + 1));
+                            }
+                            continue;
+                        }
+                        result.filesFound++;
+                        if (reportedSize > MAX_DEVICE_SCAN_FILE_BYTES) {
+                            result.unreadableFiles++;
+                            continue;
+                        }
+                        if (result.bytesHashed >= MAX_DEVICE_SCAN_BYTES) {
+                            result.byteLimitReached = true;
+                            pending.clear();
+                            break;
+                        }
+                        Uri fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId);
+                        try (InputStream input = getContentResolver().openInputStream(fileUri)) {
+                            if (input == null) {
+                                result.unreadableFiles++;
+                                continue;
+                            }
+                            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                            byte[] buffer = new byte[32768];
+                            long fileBytes = 0L;
+                            int read;
+                            while ((read = input.read(buffer)) != -1) {
+                                fileBytes += read;
+                                if (fileBytes > MAX_DEVICE_SCAN_FILE_BYTES
+                                        || result.bytesHashed + fileBytes > MAX_DEVICE_SCAN_BYTES) {
+                                    result.byteLimitReached = true;
+                                    break;
+                                }
+                                digest.update(buffer, 0, read);
+                            }
+                            if (result.byteLimitReached && fileBytes > MAX_DEVICE_SCAN_FILE_BYTES) {
+                                result.unreadableFiles++;
+                                continue;
+                            }
+                            if (result.byteLimitReached
+                                    && result.bytesHashed + fileBytes > MAX_DEVICE_SCAN_BYTES) {
+                                result.unreadableFiles++;
+                                pending.clear();
+                                break;
+                            }
+                            result.bytesHashed += fileBytes;
+                            result.filesHashed++;
+                            if (result.sampleFingerprints.size() < 12) {
+                                StringBuilder hex = new StringBuilder();
+                                for (byte value : digest.digest()) {
+                                    hex.append(String.format(java.util.Locale.US, "%02x",
+                                            value & 0xff));
+                                }
+                                result.sampleFingerprints.add(name + "\nSHA-256: " + hex);
+                            }
+                        } catch (Exception fileException) {
+                            result.unreadableFiles++;
+                            android.util.Log.w("PAI_DEVICE_SCAN",
+                                    "A selected file could not be fingerprinted.", fileException);
+                        }
+                    }
+                }
+            } catch (Exception folderException) {
+                result.inaccessibleFolders++;
+                android.util.Log.w("PAI_DEVICE_SCAN",
+                        "A selected folder could not be read.", folderException);
+            }
+        }
+        return result;
+    }
+
+    private void showDeviceFileScanReport(DeviceFileScanResult result) {
+        if (isFinishing() || isDestroyed()) return;
+        StringBuilder report = new StringBuilder();
+        report.append("USER-SELECTED FOLDER SCAN\n\n")
+                .append("Files discovered: ").append(result.filesFound).append("\n")
+                .append("Files fingerprinted: ").append(result.filesHashed).append("\n")
+                .append("Folders visited: ").append(result.foldersFound).append("\n")
+                .append("Data read: ").append(formatStorage(result.bytesHashed)).append("\n")
+                .append("Files not read: ").append(result.unreadableFiles).append("\n")
+                .append("Folders inaccessible: ").append(result.inaccessibleFolders);
+        if (result.documentLimitReached) {
+            report.append("\nDocument/depth safety limit reached.");
+        }
+        if (result.byteLimitReached) {
+            report.append("\nData safety limit reached (512 MB total / 100 MB per file).");
+        }
+        if (!result.sampleFingerprints.isEmpty()) {
+            report.append("\n\nSAMPLE SHA-256 FINGERPRINTS");
+            for (String fingerprint : result.sampleFingerprints) {
+                report.append("\n\n").append(fingerprint);
+            }
+        }
+        report.append("\n\nIMPORTANT: This first scanner stage reads accessible file contents and calculates SHA-256 fingerprints. It does not yet compare them with a trusted malware-signature database, so it cannot label files clean or infected. No files were changed, deleted, installed or uploaded. Android-protected app data and system areas are outside this scan.");
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("P AI DEVICE FILE SCAN")
+                .setMessage(report.toString())
+                .setPositiveButton("Done", null)
+                .setNeutralButton("Scan another folder",
+                        (created, which) -> openDeviceFileScanPicker())
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, false);
     }
 
     private void openApkInspectionPicker() {
