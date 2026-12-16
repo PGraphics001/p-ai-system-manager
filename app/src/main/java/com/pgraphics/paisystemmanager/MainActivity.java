@@ -962,7 +962,7 @@ public class MainActivity extends FragmentActivity {
 
         StringBuilder result = new StringBuilder();
         for (String flag : flags) {
-            result.append("• ").append(flag).append("\\n");
+            result.append("• ").append(flag).append("\n");
         }
         result.append("These are review prompts, not a malware verdict. Legitimate apps may need these permissions for their features.");
         return result.toString();
