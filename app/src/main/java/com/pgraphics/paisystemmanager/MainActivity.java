@@ -825,6 +825,7 @@ public class MainActivity extends FragmentActivity {
                     if (requested == null || flags == null) continue;
 
                     ArrayList<String> grantedSensitive = new ArrayList<>();
+                    Set<String> grantedPermissionNames = new HashSet<>();
                     for (int i = 0; i < requested.length; i++) {
                         if (i >= flags.length
                                 || (flags[i] & android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED) == 0) {
@@ -833,6 +834,7 @@ public class MainActivity extends FragmentActivity {
                         String permission = requested[i];
                         if (isSensitiveRuntimePermission(permission)) {
                             grantedSensitive.add(permissionLabel(permission));
+                            grantedPermissionNames.add(permission);
                         }
                     }
 
@@ -841,6 +843,8 @@ public class MainActivity extends FragmentActivity {
                         String appName = resolveInfo.loadLabel(getPackageManager()).toString();
                         findings.append("• ").append(appName).append("\n  ")
                                 .append(android.text.TextUtils.join(", ", grantedSensitive))
+                                .append("\n")
+                                .append(buildPermissionRiskAssessment(grantedPermissionNames))
                                 .append("\n\n");
                     }
                 } catch (PackageManager.NameNotFoundException ignored) {
@@ -901,6 +905,67 @@ public class MainActivity extends FragmentActivity {
         if (permission.contains("BODY_SENSORS")) return "Body sensors";
         if (permission.contains("BLUETOOTH")) return "Nearby devices";
         return permission;
+    }
+
+    /**
+     * Flags combinations that deserve a human review. These are heuristics only:
+     * requested permissions do not prove misuse, malware or harmful behaviour.
+     */
+    private String buildPermissionRiskAssessment(Set<String> permissions) {
+        if (permissions == null || permissions.isEmpty()) {
+            return "LOW SIGNAL — No permissions in P AI's sensitive-permission review list were identified. This does not certify the app as safe.";
+        }
+
+        boolean location = permissions.contains(Manifest.permission.ACCESS_FINE_LOCATION)
+                || permissions.contains(Manifest.permission.ACCESS_COARSE_LOCATION);
+        boolean camera = permissions.contains(Manifest.permission.CAMERA);
+        boolean microphone = permissions.contains(Manifest.permission.RECORD_AUDIO);
+        boolean contacts = permissions.contains(Manifest.permission.READ_CONTACTS)
+                || permissions.contains(Manifest.permission.WRITE_CONTACTS);
+        boolean sms = permissions.contains(Manifest.permission.READ_SMS)
+                || permissions.contains(Manifest.permission.SEND_SMS)
+                || permissions.contains(Manifest.permission.RECEIVE_SMS);
+        boolean callData = permissions.contains(Manifest.permission.READ_CALL_LOG)
+                || permissions.contains(Manifest.permission.WRITE_CALL_LOG)
+                || permissions.contains(Manifest.permission.CALL_PHONE);
+
+        int categories = 0;
+        if (location) categories++;
+        if (camera) categories++;
+        if (microphone) categories++;
+        if (contacts) categories++;
+        if (sms) categories++;
+        if (callData) categories++;
+        if (permissions.contains(Manifest.permission.READ_CALENDAR)
+                || permissions.contains(Manifest.permission.WRITE_CALENDAR)) categories++;
+        if (permissions.contains(Manifest.permission.BODY_SENSORS)) categories++;
+        if (permissions.contains("android.permission.BLUETOOTH_SCAN")
+                || permissions.contains("android.permission.BLUETOOTH_CONNECT")) categories++;
+
+        ArrayList<String> flags = new ArrayList<>();
+        if (sms && (contacts || callData)) {
+            flags.add("HIGHER REVIEW PRIORITY — SMS access is combined with contacts or call-related access.");
+        }
+        if (location && (camera || microphone)) {
+            flags.add("REVIEW — Location is combined with camera or microphone access.");
+        }
+        if (contacts && callData) {
+            flags.add("REVIEW — Contacts are combined with call-related access.");
+        }
+        if (categories >= 4) {
+            flags.add("BROAD ACCESS — Sensitive permissions span " + categories + " categories; check whether every category is needed.");
+        }
+
+        if (flags.isEmpty()) {
+            return "NO COMBINATION FLAG — No high-priority combination from P AI's current rules was identified. Review each permission against the app's purpose.";
+        }
+
+        StringBuilder result = new StringBuilder();
+        for (String flag : flags) {
+            result.append("• ").append(flag).append("\\n");
+        }
+        result.append("These are review prompts, not a malware verdict. Legitimate apps may need these permissions for their features.");
+        return result.toString();
     }
 
     private void addBottomItem(
@@ -3365,10 +3430,12 @@ public class MainActivity extends FragmentActivity {
 
                     String[] requested = packageInfo.requestedPermissions;
                     ArrayList<String> sensitive = new ArrayList<>();
+                    Set<String> requestedSensitiveNames = new HashSet<>();
                     if (requested != null) {
                         for (String permission : requested) {
                             if (isSensitiveRuntimePermission(permission)) {
                                 sensitive.add(permissionLabel(permission));
+                                requestedSensitiveNames.add(permission);
                             }
                         }
                     }
@@ -3382,6 +3449,9 @@ public class MainActivity extends FragmentActivity {
                             details.append("• ").append(permission).append("\n");
                         }
                     }
+                    details.append("\nPERMISSION RISK INDICATORS\n")
+                            .append(buildPermissionRiskAssessment(requestedSensitiveNames))
+                            .append("\n");
 
                     String certificateHash = getApkSigningCertificateSha256(packageInfo);
                     details.append("\nSigning certificate SHA-256: ")
