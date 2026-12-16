@@ -213,6 +213,9 @@ public class MainActivity extends FragmentActivity {
 
         buildMaintenanceShortcutCard();
 
+        // The existing offline alarm service is surfaced directly on the home screen.
+        addFullChargeAlarmControls(contentContainer);
+
         buildFeatureSection();
 
         buildRecentActivitySection();
@@ -471,7 +474,7 @@ public class MainActivity extends FragmentActivity {
         LinearLayout.LayoutParams detailsParams = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         detailsParams.leftMargin = dp(13);
-        details.addView(createText("BOOST PERFORMANCE", 15, WHITE, true));
+        details.addView(createText("BOOST SYSTEM PERFORMANCE", 15, WHITE, true));
         TextView subtitle = createText("Clean and optimise your device safely", 11, MUTED, false);
         LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -488,8 +491,8 @@ public class MainActivity extends FragmentActivity {
 
         LinearLayout rowOne = new LinearLayout(this);
         rowOne.setOrientation(LinearLayout.HORIZONTAL);
-        rowOne.addView(createFeatureCard("✧", "Clean Cache",
-                "Remove temporary P AI files", CYAN, this::confirmClearOwnCache), weightedParams());
+        rowOne.addView(createFeatureCard("✧", "Junk Cleaner",
+                "Clear P AI temporary cache only", CYAN, this::confirmClearOwnCache), weightedParams());
         rowOne.addView(createFeatureCard("▤", "Storage Manager",
                 "Analyse and manage storage", PAITheme.ELECTRIC_BLUE,
                 this::openAdvancedStorageManagement), weightedParams());
@@ -507,6 +510,19 @@ public class MainActivity extends FragmentActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rowTwoParams.topMargin = dp(10);
         contentContainer.addView(rowTwo, rowTwoParams);
+
+        LinearLayout rowThree = new LinearLayout(this);
+        rowThree.setOrientation(LinearLayout.HORIZONTAL);
+        rowThree.addView(createFeatureCard("◈", "Security Centre",
+                "Privacy, biometrics and app permissions", CYAN,
+                this::showSecurityCenter), weightedParams());
+        rowThree.addView(createFeatureCard("⌁", "Battery Monitor",
+                "Offline full-charge alarm controls above", PAITheme.ELECTRIC_BLUE,
+                () -> addFullChargeAlarmControls(contentContainer)), weightedParams());
+        LinearLayout.LayoutParams rowThreeParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rowThreeParams.topMargin = dp(10);
+        contentContainer.addView(rowThree, rowThreeParams);
 
     }
 
