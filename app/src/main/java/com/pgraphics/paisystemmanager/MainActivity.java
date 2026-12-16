@@ -66,7 +66,7 @@ public class MainActivity extends FragmentActivity {
             PAITheme.MUTED;
 
     private static final int GREEN =
-            Color.rgb(91, 190, 145);
+            PAITheme.SUCCESS;
 
     // =========================================================
     // USER INTERFACE
@@ -849,11 +849,11 @@ public class MainActivity extends FragmentActivity {
         for (int i = 0; i < menuItems.length; i++) {
             final int selectedIndex = i;
             TextView item = createText(menuItems[i], 14,
-                    i == 8 ? Color.rgb(255, 125, 135) : WHITE, i == 0 || i == 8);
+                    i == 8 ? PAITheme.DANGER : WHITE, i == 0 || i == 8);
             item.setGravity(Gravity.CENTER_VERTICAL);
             item.setPadding(dp(14), dp(13), dp(10), dp(13));
             item.setBackground(roundedBackground(
-                    i == 8 ? Color.rgb(105, 35, 85) : PANEL, 12,
+                    i == 8 ? PAITheme.DANGER_PANEL : PANEL, 12,
                     i == 8 ? Color.rgb(255, 125, 135) : PAITheme.ELECTRIC_BLUE));
             LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1876,8 +1876,8 @@ public class MainActivity extends FragmentActivity {
         String priorityLabel = criticalIssues > 0 ? "CRITICAL"
                 : issueCount > 0 ? "ATTENTION"
                 : assessedChecks > 0 ? "GOOD" : "NOT ASSESSED";
-        int scoreAccent = criticalIssues > 0 ? Color.rgb(255, 105, 105)
-                : issueCount > 0 ? Color.rgb(255, 190, 95) : CYAN;
+        int scoreAccent = criticalIssues > 0 ? PAITheme.DANGER
+                : issueCount > 0 ? PAITheme.WARNING : CYAN;
 
         LinearLayout scorePanel = new LinearLayout(this);
         scorePanel.setOrientation(LinearLayout.VERTICAL);
@@ -2614,7 +2614,7 @@ public class MainActivity extends FragmentActivity {
         TextView iconView = createText(icon, 21, CYAN, true);
         iconView.setGravity(Gravity.CENTER);
         iconView.setBackground(roundedBackground(PANEL_LIGHT, 11,
-                Color.rgb(43, 66, 91)));
+                PAITheme.CARD_ACCENT));
         row.addView(iconView, new LinearLayout.LayoutParams(dp(42), dp(42)));
 
         LinearLayout labels = new LinearLayout(this);
@@ -2698,7 +2698,7 @@ public class MainActivity extends FragmentActivity {
             avatar.setTypeface(null, android.graphics.Typeface.BOLD);
             avatar.setGravity(Gravity.CENTER);
             GradientDrawable avatarBackground = new GradientDrawable();
-            avatarBackground.setColor(Color.rgb(38, 77, 105));
+            avatarBackground.setColor(PAITheme.AVATAR);
             avatarBackground.setShape(GradientDrawable.OVAL);
             avatar.setBackground(avatarBackground);
             identityCard.addView(avatar, new LinearLayout.LayoutParams(dp(52), dp(52)));
