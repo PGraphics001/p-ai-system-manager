@@ -516,9 +516,15 @@ public class MainActivity extends FragmentActivity {
         rowThree.addView(createFeatureCard("◈", "Security Centre",
                 "Privacy, biometrics and app permissions", CYAN,
                 this::showSecurityCenter), weightedParams());
-        rowThree.addView(createFeatureCard("⌁", "Battery Monitor",
-                "Offline full-charge alarm controls above", PAITheme.ELECTRIC_BLUE,
-                () -> addFullChargeAlarmControls(contentContainer)), weightedParams());
+        rowThree.addView(createFeatureCard("⌁", "Battery Settings",
+                "Open Android battery and power controls", PAITheme.ELECTRIC_BLUE,
+                () -> {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS));
+                    } catch (Exception exception) {
+                        showMessage("Android battery settings could not be opened.");
+                    }
+                }), weightedParams());
         LinearLayout.LayoutParams rowThreeParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rowThreeParams.topMargin = dp(10);
