@@ -115,7 +115,7 @@ public class ChatActivity extends Activity {
             PAITheme.PANEL;
 
     private int USER_BUBBLE_COLOR =
-            Color.rgb(13, 57, 94);
+            PAITheme.PANEL_LIGHT;
 
     // ---------------------------------------------------------------------
     // User interface
@@ -210,7 +210,7 @@ public class ChatActivity extends Activity {
             BACKGROUND_COLOR = PAITheme.BACKGROUND;
             ACCENT_COLOR = PAITheme.CYAN;
             PANEL_COLOR = PAITheme.PANEL;
-            USER_BUBBLE_COLOR = Color.rgb(13, 57, 94);
+            USER_BUBBLE_COLOR = PAITheme.PANEL_LIGHT;
             primaryTextColor = PAITheme.ICE_WHITE;
             secondaryTextColor = PAITheme.MUTED;
         }
@@ -228,7 +228,7 @@ public class ChatActivity extends Activity {
         button.setSingleLine(true);
         button.setEllipsize(android.text.TextUtils.TruncateAt.END);
         button.setBackground(createRoundedBackground(
-                lightTheme ? Color.rgb(255, 255, 255) : Color.rgb(17, 38, 62),
+                lightTheme ? Color.rgb(255, 255, 255) : PAITheme.PANEL,
                 dp(11), Color.TRANSPARENT, 0));
         return button;
     }
@@ -282,7 +282,7 @@ public class ChatActivity extends Activity {
 
     private void showChatDrawer() {
         final int drawerBackground = lightTheme
-                ? Color.rgb(247, 250, 253) : Color.rgb(10, 20, 33);
+                ? Color.rgb(247, 250, 253) : PAITheme.BACKGROUND;
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(16), dp(14), dp(16), dp(12));
@@ -355,10 +355,10 @@ public class ChatActivity extends Activity {
                 row.setPadding(dp(11), dp(7), dp(10), dp(7));
                 row.setBackground(createRoundedBackground(
                         isActive
-                                ? (lightTheme ? Color.rgb(225, 239, 251) : Color.rgb(24, 52, 77))
+                                ? (lightTheme ? Color.rgb(225, 239, 251) : PAITheme.PANEL_LIGHT)
                                 : drawerBackground,
                         dp(11), isActive
-                                ? (lightTheme ? Color.rgb(190, 215, 237) : Color.rgb(48, 83, 112))
+                                ? (lightTheme ? Color.rgb(190, 215, 237) : PAITheme.PANEL_LIGHT)
                                 : Color.TRANSPARENT, isActive ? dp(1) : 0));
 
                 View activeMarker = new View(this);
@@ -425,7 +425,7 @@ public class ChatActivity extends Activity {
 
         View divider = new View(this);
         divider.setBackgroundColor(lightTheme
-                ? Color.rgb(220, 228, 238) : Color.rgb(43, 60, 78));
+                ? Color.rgb(220, 228, 238) : PAITheme.CARD_ACCENT);
         LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
         dividerParams.setMargins(0, dp(10), 0, dp(9));
@@ -461,8 +461,8 @@ public class ChatActivity extends Activity {
         profileCard.setGravity(Gravity.CENTER_VERTICAL);
         profileCard.setPadding(dp(12), dp(8), dp(12), dp(8));
         profileCard.setBackground(createRoundedBackground(
-                lightTheme ? Color.rgb(235, 243, 251) : Color.rgb(17, 38, 62),
-                dp(15), lightTheme ? Color.rgb(211, 225, 239) : Color.rgb(43, 69, 94), dp(1)));
+                lightTheme ? Color.rgb(235, 243, 251) : PAITheme.PANEL,
+                dp(15), lightTheme ? Color.rgb(211, 225, 239) : PAITheme.CARD_ACCENT, dp(1)));
         TextView avatar = new TextView(this);
         avatar.setText("P");
         avatar.setTextSize(18);
@@ -692,8 +692,8 @@ public class ChatActivity extends Activity {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(14), dp(10), dp(14), dp(10));
         row.setBackground(createRoundedBackground(
-                lightTheme ? Color.rgb(255, 255, 255) : Color.rgb(17, 38, 62),
-                dp(14), lightTheme ? Color.rgb(222, 231, 241) : Color.rgb(42, 65, 88), dp(1)));
+                lightTheme ? Color.rgb(255, 255, 255) : PAITheme.PANEL,
+                dp(14), lightTheme ? Color.rgb(222, 231, 241) : PAITheme.CARD_ACCENT, dp(1)));
 
         TextView iconView = new TextView(this);
         iconView.setText(icon);
@@ -733,7 +733,7 @@ public class ChatActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(18), dp(16), dp(18), dp(14));
         content.setBackgroundColor(lightTheme
-                ? Color.rgb(246, 249, 253) : Color.rgb(10, 20, 33));
+                ? Color.rgb(246, 249, 253) : PAITheme.BACKGROUND);
 
         LinearLayout heading = new LinearLayout(this);
         heading.setOrientation(LinearLayout.HORIZONTAL);
@@ -763,7 +763,7 @@ public class ChatActivity extends Activity {
 
         View separator = new View(this);
         separator.setBackgroundColor(lightTheme
-                ? Color.rgb(220, 228, 238) : Color.rgb(43, 60, 78));
+                ? Color.rgb(220, 228, 238) : PAITheme.CARD_ACCENT);
         LinearLayout.LayoutParams separatorParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
         separatorParams.setMargins(0, dp(16), 0, dp(12));
@@ -916,7 +916,7 @@ public class ChatActivity extends Activity {
         rootLayout.setOrientation(LinearLayout.VERTICAL);
         rootLayout.setPadding(dp(12), dp(8), dp(12), dp(8));
         rootLayout.setBackgroundColor(lightTheme
-                ? Color.rgb(246, 249, 253) : Color.rgb(7, 17, 31));
+                ? Color.rgb(246, 249, 253) : PAITheme.BACKGROUND);
 
         // Calm, compact P AI header with a distinct brand mark and balanced actions.
         LinearLayout header = new LinearLayout(this);
@@ -924,7 +924,7 @@ public class ChatActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(7), dp(5), dp(7), dp(5));
         header.setBackground(createRoundedBackground(PANEL_COLOR, dp(18),
-                lightTheme ? Color.rgb(222, 230, 240) : Color.rgb(39, 62, 85), dp(1)));
+                lightTheme ? Color.rgb(222, 230, 240) : PAITheme.CARD_ACCENT, dp(1)));
 
         chatHistoryButton = createIconButton("☰", "Open chat history");
         newChatButton = createIconButton("＋", "Start a new chat");
@@ -1001,7 +1001,7 @@ public class ChatActivity extends Activity {
         retryButton.setMinHeight(0);
         retryButton.setPadding(dp(10), 0, dp(10), 0);
         retryButton.setBackground(createRoundedBackground(PANEL_COLOR, dp(14),
-                lightTheme ? Color.rgb(210, 224, 239) : Color.rgb(43, 66, 88), dp(1)));
+                lightTheme ? Color.rgb(210, 224, 239) : PAITheme.CARD_ACCENT, dp(1)));
         retryButton.setVisibility(View.GONE);
         retryButton.setContentDescription("Retry the last failed message");
         retryButton.setOnClickListener(v -> retryLastMessage());
@@ -1037,7 +1037,7 @@ public class ChatActivity extends Activity {
         composer.setPadding(dp(7), dp(5), dp(7), dp(5));
         composer.setMinimumHeight(dp(56));
         composer.setBackground(createRoundedBackground(PANEL_COLOR, dp(23),
-                lightTheme ? Color.rgb(218, 228, 240) : Color.rgb(43, 66, 88), dp(1)));
+                lightTheme ? Color.rgb(218, 228, 240) : PAITheme.CARD_ACCENT, dp(1)));
 
         messageInput = new EditText(this);
         messageInput.setHint("Message P AI");
@@ -1095,7 +1095,7 @@ public class ChatActivity extends Activity {
         button.setMinHeight(0);
         button.setPadding(0, 0, 0, 0);
         button.setBackground(createRoundedBackground(PANEL_COLOR, dp(15),
-                Color.rgb(24, 91, 175), dp(1)));
+                PAITheme.ROYAL_BLUE, dp(1)));
         return button;
     }
 
@@ -1112,9 +1112,9 @@ public class ChatActivity extends Activity {
         button.setMinHeight(0);
         button.setPadding(0, 0, 0, 0);
         int color = isSend ? ACCENT_COLOR
-                : (lightTheme ? Color.rgb(235, 241, 248) : Color.rgb(29, 49, 69));
+                : (lightTheme ? Color.rgb(235, 241, 248) : PAITheme.PANEL_LIGHT);
         int stroke = isSend ? ACCENT_COLOR
-                : (lightTheme ? Color.rgb(224, 232, 241) : Color.rgb(43, 66, 88));
+                : (lightTheme ? Color.rgb(224, 232, 241) : PAITheme.CARD_ACCENT);
         button.setBackground(createRoundedBackground(color, dp(20), stroke, isSend ? 0 : dp(1)));
         return button;
     }
@@ -1192,10 +1192,10 @@ public class ChatActivity extends Activity {
             // Give P AI replies a quiet surface so longer answers are easier to follow.
             messageCard.setPadding(dp(12), dp(9), dp(12), dp(5));
             messageCard.setBackground(createRoundedBackground(PANEL_COLOR, dp(17),
-                    lightTheme ? Color.rgb(225, 232, 241) : Color.rgb(34, 57, 79), dp(1)));
+                    lightTheme ? Color.rgb(225, 232, 241) : PAITheme.PANEL_LIGHT, dp(1)));
         } else {
             messageCard.setPadding(dp(13), dp(10), dp(13), dp(8));
-            int systemColor = Color.rgb(24, 50, 78);
+            int systemColor = PAITheme.PANEL_LIGHT;
             messageCard.setBackground(createRoundedBackground(
                     systemColor, dp(19), systemColor, 0));
         }
