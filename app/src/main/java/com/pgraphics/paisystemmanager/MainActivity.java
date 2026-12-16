@@ -3404,13 +3404,15 @@ public class MainActivity extends FragmentActivity {
         Toast.makeText(this, "Inspecting selected APK…", Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             String report;
+            String temporaryApkPath = null;
             try {
                 android.content.pm.PackageInfo packageInfo;
                 int packageFlags = Build.VERSION.SDK_INT >= 28
                         ? PackageManager.GET_PERMISSIONS | PackageManager.GET_SIGNING_CERTIFICATES
                         : PackageManager.GET_PERMISSIONS | PackageManager.GET_SIGNATURES;
+                temporaryApkPath = copyUriToDisplayPathNotRequired(apkUri);
                 packageInfo = getPackageManager().getPackageArchiveInfo(
-                        copyUriToDisplayPathNotRequired(apkUri), packageFlags);
+                        temporaryApkPath, packageFlags);
                 if (packageInfo == null || packageInfo.applicationInfo == null) {
                     report = "P AI could not read this file as a valid Android APK.\n\n"
                             + "Choose an APK file, not a ZIP, XAPK or application bundle.";
@@ -3465,6 +3467,16 @@ public class MainActivity extends FragmentActivity {
             } catch (Exception exception) {
                 android.util.Log.e("PAI_APK_INSPECT", "APK inspection failed.", exception);
                 report = "P AI could not complete this APK inspection. The file may be unreadable, incomplete or unsupported.";
+            } finally {
+                // The selected APK is copied only for parsing; remove it immediately
+                // after inspection so files do not accumulate in app cache.
+                if (temporaryApkPath != null) {
+                    java.io.File temporaryApk = new java.io.File(temporaryApkPath);
+                    if (temporaryApk.exists() && !temporaryApk.delete()) {
+                        android.util.Log.w("PAI_APK_INSPECT",
+                                "Temporary APK could not be deleted from app cache.");
+                    }
+                }
             }
             final String finalReport = report;
             runOnUiThread(() -> {
