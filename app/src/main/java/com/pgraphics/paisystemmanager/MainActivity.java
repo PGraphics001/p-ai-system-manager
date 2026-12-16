@@ -3419,7 +3419,14 @@ public class MainActivity extends FragmentActivity {
                 } else {
                     String packageName = packageInfo.packageName == null
                             ? "Not available" : packageInfo.packageName;
-                    String appName = packageInfo.applicationInfo.loadLabel(getPackageManager()).toString();
+                    String appName;
+                    try {
+                        CharSequence archiveLabel =
+                                packageInfo.applicationInfo.loadLabel(getPackageManager());
+                        appName = archiveLabel == null ? packageName : archiveLabel.toString();
+                    } catch (RuntimeException labelException) {
+                        appName = packageName;
+                    }
                     String version = packageInfo.versionName == null
                             ? "Not provided" : packageInfo.versionName;
                     StringBuilder details = new StringBuilder();
@@ -3456,7 +3463,7 @@ public class MainActivity extends FragmentActivity {
                             .append("\n");
 
                     String certificateHash = getApkSigningCertificateSha256(packageInfo);
-                    details.append("\nSigning certificate SHA-256: ")
+                    details.append("\nSigning certificate SHA-256 fingerprint(s): ")
                             .append(certificateHash).append("\n")
                             .append("APK file SHA-256: ")
                             .append(getUriSha256(apkUri)).append("\n\n")
@@ -3520,6 +3527,7 @@ public class MainActivity extends FragmentActivity {
             android.content.pm.PackageInfo packageInfo) throws Exception {
         android.content.pm.Signature[] signatures = null;
         if (Build.VERSION.SDK_INT >= 28 && packageInfo.signingInfo != null) {
+            // Include every current signer when the APK uses multiple signers.
             signatures = packageInfo.signingInfo.getApkContentsSigners();
         } else if (packageInfo.signatures != null) {
             signatures = packageInfo.signatures;
@@ -3527,9 +3535,18 @@ public class MainActivity extends FragmentActivity {
         if (signatures == null || signatures.length == 0) {
             return "Not available";
         }
-        MessageDigest digest = MessageDigest.getInstance("SHA-256");
-        byte[] hash = digest.digest(signatures[0].toByteArray());
-        return bytesToHex(hash);
+
+        ArrayList<String> fingerprints = new ArrayList<>();
+        for (android.content.pm.Signature signature : signatures) {
+            if (signature == null) continue;
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            fingerprints.add(bytesToHex(digest.digest(signature.toByteArray())));
+        }
+        if (fingerprints.isEmpty()) {
+            return "Not available";
+        }
+        return fingerprints.size() + " signer(s)\\n  "
+                + android.text.TextUtils.join("\\n  ", fingerprints);
     }
 
     private String getUriSha256(Uri uri) throws Exception {
