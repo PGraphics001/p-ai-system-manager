@@ -18,6 +18,12 @@ public final class PAITheme {
     public static final int PANEL = Color.rgb(9, 31, 58);
     public static final int PANEL_LIGHT = Color.rgb(13, 48, 84);
     public static final int MUTED = Color.rgb(174, 207, 232);
+    public static final int SUCCESS = Color.rgb(91, 190, 145);
+    public static final int WARNING = Color.rgb(255, 190, 95);
+    public static final int DANGER = Color.rgb(255, 105, 105);
+    public static final int DANGER_PANEL = Color.rgb(105, 35, 85);
+    public static final int CARD_ACCENT = Color.rgb(43, 66, 91);
+    public static final int AVATAR = Color.rgb(38, 77, 105);
 
     private PAITheme() { }
 
