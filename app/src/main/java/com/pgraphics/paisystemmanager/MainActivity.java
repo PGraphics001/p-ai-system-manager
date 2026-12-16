@@ -3463,11 +3463,10 @@ public class MainActivity extends FragmentActivity {
                             .append("\n");
 
                     java.io.File inspectedApk = new java.io.File(temporaryApkPath);
-                    String certificateHash = getApkSigningCertificateSha256(packageInfo);
+                    String certificateReport = getApkSigningCertificateReport(packageInfo);
                     details.append("\nAPK file size: ")
                             .append(inspectedApk.length()).append(" bytes\n")
-                            .append("Signing certificate SHA-256 fingerprint(s): ")
-                            .append(certificateHash).append("\n")
+                            .append(certificateReport).append("\n")
                             .append("APK file SHA-256: ")
                             .append(getFileSha256(inspectedApk)).append("\n\n")
                             .append("The file size and SHA-256 above refer to the exact temporary APK copy parsed by P AI. A certificate fingerprint identifies the signer; it does not by itself prove the signer is trustworthy. Compare it with a fingerprint published by the app's official developer if available.")
@@ -3526,29 +3525,50 @@ public class MainActivity extends FragmentActivity {
         return apkCopy.getAbsolutePath();
     }
 
-    private String getApkSigningCertificateSha256(
+    private String getApkSigningCertificateReport(
             android.content.pm.PackageInfo packageInfo) throws Exception {
-        android.content.pm.Signature[] signatures = null;
+        StringBuilder report = new StringBuilder();
+        android.content.pm.Signature[] currentSigners = null;
+
         if (Build.VERSION.SDK_INT >= 28 && packageInfo.signingInfo != null) {
-            // Include every current signer when the APK uses multiple signers.
-            signatures = packageInfo.signingInfo.getApkContentsSigners();
-        } else if (packageInfo.signatures != null) {
-            signatures = packageInfo.signatures;
+            android.content.pm.SigningInfo signingInfo = packageInfo.signingInfo;
+            currentSigners = signingInfo.getApkContentsSigners();
+            report.append("Current APK signer fingerprint(s): ")
+                    .append(formatCertificateFingerprints(currentSigners));
+
+            if (!signingInfo.hasMultipleSigners()
+                    && signingInfo.hasPastSigningCertificates()) {
+                android.content.pm.Signature[] history =
+                        signingInfo.getSigningCertificateHistory();
+                report.append("\\nSigning certificate history (includes current signer): ")
+                        .append(formatCertificateFingerprints(history));
+            } else if (signingInfo.hasMultipleSigners()) {
+                report.append("\\nSigning certificate history: Not reported for multiple current signers.");
+            } else {
+                report.append("\\nSigning certificate history: No prior signing certificate reported.");
+            }
+        } else {
+            currentSigners = packageInfo.signatures;
+            report.append("Current APK signer fingerprint(s): ")
+                    .append(formatCertificateFingerprints(currentSigners))
+                    .append("\\nSigning certificate history: Not available on this Android version.");
         }
+        return report.toString();
+    }
+
+    private String formatCertificateFingerprints(
+            android.content.pm.Signature[] signatures) throws Exception {
         if (signatures == null || signatures.length == 0) {
             return "Not available";
         }
-
         ArrayList<String> fingerprints = new ArrayList<>();
         for (android.content.pm.Signature signature : signatures) {
             if (signature == null) continue;
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             fingerprints.add(bytesToHex(digest.digest(signature.toByteArray())));
         }
-        if (fingerprints.isEmpty()) {
-            return "Not available";
-        }
-        return fingerprints.size() + " signer(s)\\n  "
+        if (fingerprints.isEmpty()) return "Not available";
+        return fingerprints.size() + " certificate(s)\\n  "
                 + android.text.TextUtils.join("\\n  ", fingerprints);
     }
 
