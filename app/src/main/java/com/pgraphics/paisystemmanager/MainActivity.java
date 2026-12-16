@@ -3462,12 +3462,15 @@ public class MainActivity extends FragmentActivity {
                             .append(buildPermissionRiskAssessment(requestedSensitiveNames))
                             .append("\n");
 
+                    java.io.File inspectedApk = new java.io.File(temporaryApkPath);
                     String certificateHash = getApkSigningCertificateSha256(packageInfo);
-                    details.append("\nSigning certificate SHA-256 fingerprint(s): ")
+                    details.append("\nAPK file size: ")
+                            .append(inspectedApk.length()).append(" bytes\n")
+                            .append("Signing certificate SHA-256 fingerprint(s): ")
                             .append(certificateHash).append("\n")
                             .append("APK file SHA-256: ")
-                            .append(getUriSha256(apkUri)).append("\n\n")
-                            .append("A certificate fingerprint identifies the signer; it does not by itself prove the signer is trustworthy. Compare it with a fingerprint published by the app's official developer if available.")
+                            .append(getFileSha256(inspectedApk)).append("\n\n")
+                            .append("The file size and SHA-256 above refer to the exact temporary APK copy parsed by P AI. A certificate fingerprint identifies the signer; it does not by itself prove the signer is trustworthy. Compare it with a fingerprint published by the app's official developer if available.")
                             .append("\n\nThis is a static metadata and permission inspection, not a full malware scan. P AI does not execute, install or upload the APK.");
                     report = details.toString();
                 }
@@ -3549,10 +3552,9 @@ public class MainActivity extends FragmentActivity {
                 + android.text.TextUtils.join("\\n  ", fingerprints);
     }
 
-    private String getUriSha256(Uri uri) throws Exception {
+    private String getFileSha256(java.io.File file) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
-        try (InputStream input = getContentResolver().openInputStream(uri)) {
-            if (input == null) throw new java.io.IOException("Unable to read APK.");
+        try (InputStream input = new java.io.FileInputStream(file)) {
             byte[] buffer = new byte[8192];
             int read;
             while ((read = input.read(buffer)) != -1) {
