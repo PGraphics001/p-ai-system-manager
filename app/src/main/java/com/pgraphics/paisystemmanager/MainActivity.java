@@ -30,6 +30,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.text.DecimalFormat;
+import java.io.InputStream;
+import java.security.MessageDigest;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -92,6 +94,7 @@ public class MainActivity extends FragmentActivity {
     private static final int REQUEST_FULL_CHARGE_NOTIFICATION_PERMISSION = 2103;
     private String pendingFullChargeAlarmAction;
     private static final int REQUEST_STORAGE_TREE = 2104;
+    private static final int REQUEST_APK_INSPECTION = 2105;
     private static final int MAX_STORAGE_SCAN_DOCUMENTS = 12000;
     private static final int MAX_STORAGE_SCAN_DEPTH = 20;
 
@@ -756,7 +759,8 @@ public class MainActivity extends FragmentActivity {
 
     private void showSecurityCenter() {
         String[] actions = {
-                "Run app permission audit",
+                "Installed-app security overview",
+                "Inspect selected APK file",
                 "Biometric unlock",
                 "Privacy and security",
                 "P AI app permissions"
@@ -767,10 +771,12 @@ public class MainActivity extends FragmentActivity {
                     if (which == 0) {
                         showAppPermissionAudit();
                     } else if (which == 1) {
-                        manageBiometricUnlock();
+                        openApkInspectionPicker();
                     } else if (which == 2) {
-                        showPrivacyInformation();
+                        manageBiometricUnlock();
                     } else if (which == 3) {
+                        showPrivacyInformation();
+                    } else if (which == 4) {
                         try {
                             Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                     Uri.parse("package:" + getPackageName()));
@@ -3280,6 +3286,14 @@ public class MainActivity extends FragmentActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == REQUEST_APK_INSPECTION) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                inspectSelectedApk(data.getData());
+            }
+            return;
+        }
+
         if (requestCode != REQUEST_STORAGE_TREE || resultCode != RESULT_OK
                 || data == null || data.getData() == null) {
             return;
@@ -3303,6 +3317,158 @@ public class MainActivity extends FragmentActivity {
             StorageScanResult result = scanSelectedStorageTree(treeUri);
             runOnUiThread(() -> showStorageScanResults(result));
         }, "PAI-Storage-Scanner").start();
+    }
+
+    private void openApkInspectionPicker() {
+        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        picker.addCategory(Intent.CATEGORY_OPENABLE);
+        picker.setType("application/vnd.android.package-archive");
+        picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivityForResult(picker, REQUEST_APK_INSPECTION);
+        } catch (Exception exception) {
+            showMessage("The Android file picker could not be opened.");
+        }
+    }
+
+    /**
+     * Reads an APK selected by the user. The file is never installed or uploaded.
+     * Findings are permission/signature metadata, not a definitive malware verdict.
+     */
+    private void inspectSelectedApk(Uri apkUri) {
+        Toast.makeText(this, "Inspecting selected APK…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            String report;
+            try {
+                android.content.pm.PackageInfo packageInfo;
+                int packageFlags = Build.VERSION.SDK_INT >= 28
+                        ? PackageManager.GET_PERMISSIONS | PackageManager.GET_SIGNING_CERTIFICATES
+                        : PackageManager.GET_PERMISSIONS | PackageManager.GET_SIGNATURES;
+                packageInfo = getPackageManager().getPackageArchiveInfo(
+                        copyUriToDisplayPathNotRequired(apkUri), packageFlags);
+                if (packageInfo == null || packageInfo.applicationInfo == null) {
+                    report = "P AI could not read this file as a valid Android APK.\n\n"
+                            + "Choose an APK file, not a ZIP, XAPK or application bundle.";
+                } else {
+                    String packageName = packageInfo.packageName == null
+                            ? "Not available" : packageInfo.packageName;
+                    String appName = packageInfo.applicationInfo.loadLabel(getPackageManager()).toString();
+                    String version = packageInfo.versionName == null
+                            ? "Not provided" : packageInfo.versionName;
+                    StringBuilder details = new StringBuilder();
+                    details.append("APK METADATA INSPECTION\n\n")
+                            .append("App name: ").append(appName).append("\n")
+                            .append("Package: ").append(packageName).append("\n")
+                            .append("Version: ").append(version).append("\n")
+                            .append("Target SDK: ").append(packageInfo.applicationInfo.targetSdkVersion)
+                            .append("\n");
+
+                    String[] requested = packageInfo.requestedPermissions;
+                    ArrayList<String> sensitive = new ArrayList<>();
+                    if (requested != null) {
+                        for (String permission : requested) {
+                            if (isSensitiveRuntimePermission(permission)) {
+                                sensitive.add(permissionLabel(permission));
+                            }
+                        }
+                    }
+                    details.append("Sensitive permissions requested: ")
+                            .append(sensitive.size()).append("\n");
+                    if (sensitive.isEmpty()) {
+                        details.append("No permissions from P AI's sensitive-permission review list were found.\n");
+                    } else {
+                        details.append("\nREQUESTED SENSITIVE PERMISSIONS\n");
+                        for (String permission : sensitive) {
+                            details.append("• ").append(permission).append("\n");
+                        }
+                    }
+
+                    String certificateHash = getApkSigningCertificateSha256(packageInfo);
+                    details.append("\nSigning certificate SHA-256: ")
+                            .append(certificateHash).append("\n")
+                            .append("APK file SHA-256: ")
+                            .append(getUriSha256(apkUri)).append("\n\n")
+                            .append("A certificate fingerprint identifies the signer; it does not by itself prove the signer is trustworthy. Compare it with a fingerprint published by the app's official developer if available.")
+                            .append("\n\nThis is a static metadata and permission inspection, not a full malware scan. P AI does not execute, install or upload the APK.");
+                    report = details.toString();
+                }
+            } catch (Exception exception) {
+                android.util.Log.e("PAI_APK_INSPECT", "APK inspection failed.", exception);
+                report = "P AI could not complete this APK inspection. The file may be unreadable, incomplete or unsupported.";
+            }
+            final String finalReport = report;
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    showInformationDialog("P AI APK SECURITY INSPECTOR", finalReport);
+                }
+            });
+        }, "PAI-Apk-Inspector").start();
+    }
+
+    /**
+     * Android's PackageManager archive parser requires a filesystem path on
+     * supported versions. Copy only the user-selected APK into this app's cache.
+     */
+    private String copyUriToDisplayPathNotRequired(Uri apkUri) throws Exception {
+        java.io.File apkCopy = new java.io.File(getCacheDir(),
+                "pai-inspect-" + System.currentTimeMillis() + ".apk");
+        try (InputStream input = getContentResolver().openInputStream(apkUri);
+             java.io.FileOutputStream output = new java.io.FileOutputStream(apkCopy)) {
+            if (input == null) throw new java.io.IOException("Unable to open selected APK.");
+            byte[] buffer = new byte[8192];
+            int read;
+            long total = 0L;
+            final long maximumBytes = 250L * 1024L * 1024L;
+            while ((read = input.read(buffer)) != -1) {
+                total += read;
+                if (total > maximumBytes) {
+                    throw new java.io.IOException("APK exceeds the 250 MB inspection limit.");
+                }
+                output.write(buffer, 0, read);
+            }
+        } catch (Exception exception) {
+            // Do not leave a partial copy in the app cache.
+            if (apkCopy.exists()) apkCopy.delete();
+            throw exception;
+        }
+        return apkCopy.getAbsolutePath();
+    }
+
+    private String getApkSigningCertificateSha256(
+            android.content.pm.PackageInfo packageInfo) throws Exception {
+        android.content.pm.Signature[] signatures = null;
+        if (Build.VERSION.SDK_INT >= 28 && packageInfo.signingInfo != null) {
+            signatures = packageInfo.signingInfo.getApkContentsSigners();
+        } else if (packageInfo.signatures != null) {
+            signatures = packageInfo.signatures;
+        }
+        if (signatures == null || signatures.length == 0) {
+            return "Not available";
+        }
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        byte[] hash = digest.digest(signatures[0].toByteArray());
+        return bytesToHex(hash);
+    }
+
+    private String getUriSha256(Uri uri) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream input = getContentResolver().openInputStream(uri)) {
+            if (input == null) throw new java.io.IOException("Unable to read APK.");
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                digest.update(buffer, 0, read);
+            }
+        }
+        return bytesToHex(digest.digest());
+    }
+
+    private String bytesToHex(byte[] bytes) {
+        StringBuilder result = new StringBuilder(bytes.length * 2);
+        for (byte value : bytes) {
+            result.append(String.format(java.util.Locale.US, "%02X", value & 0xFF));
+        }
+        return result.toString();
     }
 
     private StorageScanResult scanSelectedStorageTree(Uri treeUri) {
