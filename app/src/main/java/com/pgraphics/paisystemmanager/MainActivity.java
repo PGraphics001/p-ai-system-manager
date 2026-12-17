@@ -3718,9 +3718,9 @@ public class MainActivity extends FragmentActivity {
                             String fileType = response.optString("fileType", "");
                             StringBuilder detail = new StringBuilder();
                             detail.append("CONFIRMED HASH MATCH: ").append(fingerprint.name)
-                                    .append("\\nSHA-256: ").append(fingerprint.sha256);
-                            if (!signature.isEmpty()) detail.append("\\nSignature: ").append(signature);
-                            if (!fileType.isEmpty()) detail.append("\\nFile type: ").append(fileType);
+                                    .append("\nSHA-256: ").append(fingerprint.sha256);
+                            if (!signature.isEmpty()) detail.append("\nSignature: ").append(signature);
+                            if (!fileType.isEmpty()) detail.append("\nFile type: ").append(fileType);
                             result.onlineDetections.add(detail.toString());
                         } else if ("NO_MATCH".equals(verdict)) {
                             result.onlineNoMatch++;
