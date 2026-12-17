@@ -868,9 +868,11 @@ public class AuthActivity extends FragmentActivity {
     /**
      * A temporary network failure while refreshing Supabase must not
      * immediately discard an otherwise readable, encrypted local session.
-     * If this account has biometric unlock enabled, allow its owner to verify
-     * locally and enter the app. Authenticated API calls will still refresh
-     * and validate the session with Supabase when connectivity returns.
+     * If biometric unlock is enabled, require that local verification.
+     * Otherwise, allow the user into P AI Home with the saved local session;
+     * authenticated server features will work again when connectivity returns.
+     * Non-network failures (including revoked or invalid refresh tokens) still
+     * require a fresh sign-in.
      */
     private void handleSessionRestoreFailure(String reason) {
         String normalizedReason = reason == null
@@ -898,10 +900,18 @@ public class AuthActivity extends FragmentActivity {
             if (isFinishing() || isDestroyed() || navigationStarted) return;
 
             if (localAccount == null || !localAccount.success
-                    || !BiometricLoginManager.isEnabledForUser(
-                            AuthActivity.this, localAccount.userId)) {
+                    || localAccount.userId == null
+                    || localAccount.userId.trim().isEmpty()) {
                 showAuthenticationInterface();
-                showMessage("Your saved session could not be restored. Please sign in again. " + reason);
+                showMessage("Your saved account could not be read. Please sign in again.");
+                return;
+            }
+
+            // Fingerprint is an explicit opt-in. It must not become a
+            // requirement for automatic login when the network is unavailable.
+            if (!BiometricLoginManager.isEnabledForUser(
+                    AuthActivity.this, localAccount.userId)) {
+                openMainActivity();
                 return;
             }
 
