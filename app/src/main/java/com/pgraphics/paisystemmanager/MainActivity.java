@@ -32,6 +32,7 @@ import android.widget.Toast;
 import java.text.DecimalFormat;
 import java.io.InputStream;
 import java.security.MessageDigest;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -99,6 +100,7 @@ public class MainActivity extends FragmentActivity {
     private static final int MAX_DEVICE_SCAN_DOCUMENTS = 3000;
     private static final long MAX_DEVICE_SCAN_BYTES = 512L * 1024L * 1024L;
     private static final long MAX_DEVICE_SCAN_FILE_BYTES = 100L * 1024L * 1024L;
+    private static final int MAX_ONLINE_LOOKUPS_PER_SCAN = 5;
     private static final int MAX_STORAGE_SCAN_DOCUMENTS = 12000;
     private static final int MAX_STORAGE_SCAN_DEPTH = 20;
 
@@ -122,6 +124,16 @@ public class MainActivity extends FragmentActivity {
     }
 
 
+    private static class DeviceFileFingerprint {
+        final String name;
+        final String sha256;
+
+        DeviceFileFingerprint(String name, String sha256) {
+            this.name = name;
+            this.sha256 = sha256;
+        }
+    }
+
     private static class DeviceFileScanResult {
         int filesFound;
         int filesHashed;
@@ -135,6 +147,12 @@ public class MainActivity extends FragmentActivity {
         int testPatternMatches;
         final List<String> detections = new ArrayList<>();
         final List<String> sampleFingerprints = new ArrayList<>();
+        final List<DeviceFileFingerprint> onlineCandidates = new ArrayList<>();
+        int onlineLookups;
+        int onlineKnownMalware;
+        int onlineNoMatch;
+        int onlineErrors;
+        final List<String> onlineDetections = new ArrayList<>();
     }
 
     // =========================================================
@@ -3582,6 +3600,9 @@ public class MainActivity extends FragmentActivity {
                             if (result.sampleFingerprints.size() < 12) {
                                 result.sampleFingerprints.add(name + "\nSHA-256: " + sha256);
                             }
+                            if (result.onlineCandidates.size() < MAX_ONLINE_LOOKUPS_PER_SCAN) {
+                                result.onlineCandidates.add(new DeviceFileFingerprint(name, sha256));
+                            }
                         } catch (Exception fileException) {
                             result.unreadableFiles++;
                             android.util.Log.w("PAI_DEVICE_SCAN",
@@ -3632,12 +3653,27 @@ public class MainActivity extends FragmentActivity {
                 report.append("\n\n").append(fingerprint);
             }
         }
-        report.append("\n\nDETECTION LIMITS: P AI now compares SHA-256 fingerprints with its local signature catalog. The current catalog contains the harmless EICAR antivirus test pattern only and has zero confirmed malware signatures. Therefore, this build validates exact signature matching but is not yet able to identify real malware from a threat-intelligence feed. A file with no match is UNKNOWN, not certified clean. No files were changed, deleted, installed or uploaded. Android-protected app data and system areas are outside this scan.");
+        if (result.onlineLookups > 0 || result.onlineErrors > 0) {
+            report.append("\n\nONLINE THREAT INTELLIGENCE (MalwareBazaar)")
+                    .append("\nFingerprints checked: ").append(result.onlineLookups)
+                    .append("\nKnown malware matches: ").append(result.onlineKnownMalware)
+                    .append("\nNo provider record: ").append(result.onlineNoMatch)
+                    .append("\nLookup errors: ").append(result.onlineErrors);
+            for (String detection : result.onlineDetections) {
+                report.append("\n\n").append(detection);
+            }
+            report.append("\nA no-match result is not proof that a file is safe.");
+        }
+        report.append("\n\nDETECTION LIMITS: The local catalogue currently contains the harmless EICAR test pattern only. Online checking is optional and checks at most ")
+                .append(MAX_ONLINE_LOOKUPS_PER_SCAN)
+                .append(" selected file fingerprints per scan. Only SHA-256 hashes are sent; file contents and file names are not uploaded. A no-match result is UNKNOWN, not certified clean. No files were changed, deleted, installed or uploaded. Android-protected app data and system areas are outside this scan.");
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("P AI DEVICE FILE SCAN")
                 .setMessage(report.toString())
                 .setPositiveButton("Done", null)
-                .setNeutralButton("Scan another folder",
+                .setNeutralButton("Check online (max 5)",
+                        (created, which) -> confirmOnlineThreatLookup(result))
+                .setNegativeButton("Scan another folder",
                         (created, which) -> openDeviceFileScanPicker())
                 .create();
         dialog.show();
