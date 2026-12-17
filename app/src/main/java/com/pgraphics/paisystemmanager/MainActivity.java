@@ -32,7 +32,6 @@ import android.widget.Toast;
 import java.text.DecimalFormat;
 import java.io.InputStream;
 import java.security.MessageDigest;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -3678,6 +3677,78 @@ public class MainActivity extends FragmentActivity {
                 .create();
         dialog.show();
         PAITheme.styleDialog(dialog, false);
+    }
+
+    private void confirmOnlineThreatLookup(DeviceFileScanResult result) {
+        if (result == null || result.onlineCandidates.isEmpty()) {
+            showMessage("No file fingerprints are available for online checking.");
+            return;
+        }
+
+        int count = result.onlineCandidates.size();
+        AlertDialog consent = new AlertDialog.Builder(this)
+                .setTitle("Online threat-intelligence check")
+                .setMessage("With your permission, P AI will send up to " + count
+                        + " SHA-256 fingerprints from this scan to the P AI security backend, "
+                        + "which will query MalwareBazaar. File contents and file names are not sent. "
+                        + "A hash can still identify a file, so this is an optional privacy-sensitive "
+                        + "lookup. No file will be changed or deleted. Continue?")
+                .setPositiveButton("Allow hash-only check",
+                        (dialog, which) -> runOnlineThreatLookup(result))
+                .setNegativeButton("Cancel", null)
+                .create();
+        consent.show();
+        PAITheme.styleDialog(consent, false);
+    }
+
+    private void runOnlineThreatLookup(DeviceFileScanResult result) {
+        showMessage("P AI is checking selected fingerprints online. Please wait.");
+        new Thread(() -> {
+            try {
+                String accessToken = sessionManager.getValidAccessTokenForRequest();
+                for (DeviceFileFingerprint fingerprint : result.onlineCandidates) {
+                    try {
+                        result.onlineLookups++;
+                        org.json.JSONObject response = MalwareIntelligenceClient.lookup(
+                                fingerprint.sha256, accessToken);
+                        String verdict = response.optString("verdict", "");
+                        if ("KNOWN_MALWARE".equals(verdict)) {
+                            result.onlineKnownMalware++;
+                            String signature = response.optString("signature", "");
+                            String fileType = response.optString("fileType", "");
+                            StringBuilder detail = new StringBuilder();
+                            detail.append("CONFIRMED HASH MATCH: ").append(fingerprint.name)
+                                    .append("\\nSHA-256: ").append(fingerprint.sha256);
+                            if (!signature.isEmpty()) detail.append("\\nSignature: ").append(signature);
+                            if (!fileType.isEmpty()) detail.append("\\nFile type: ").append(fileType);
+                            result.onlineDetections.add(detail.toString());
+                        } else if ("NO_MATCH".equals(verdict)) {
+                            result.onlineNoMatch++;
+                        } else {
+                            result.onlineErrors++;
+                        }
+                    } catch (Exception lookupError) {
+                        result.onlineErrors++;
+                        android.util.Log.w("PAI_THREAT_INTEL",
+                                "A hash-only threat-intelligence lookup failed.",
+                                lookupError);
+                    }
+                }
+            } catch (Exception sessionError) {
+                result.onlineErrors += result.onlineCandidates.size();
+                result.onlineDetections.add(
+                        "Online checking could not start. Please sign in again and retry.");
+                android.util.Log.w("PAI_THREAT_INTEL",
+                        "Secure session unavailable for threat-intelligence lookup.",
+                        sessionError);
+            }
+
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    showDeviceFileScanReport(result);
+                }
+            });
+        }, "PAI-Online-Threat-Lookup").start();
     }
 
     private void openApkInspectionPicker() {
