@@ -543,11 +543,13 @@ public class MainActivity extends FragmentActivity {
         healthCard.addView(metrics, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
+        ramValue = createText("--", 16, CYAN, true);
         availableRamValue = createText("--", 16, CYAN, true);
         batteryValue = createText("--", 16, CYAN, true);
         storageValue = createText("--", 16, CYAN, true);
         androidValue = createText("--", 13, MUTED, true);
 
+        addDashboardMetric(metrics, "RAM USAGE", ramValue);
         addDashboardMetric(metrics, "AVAILABLE RAM", availableRamValue);
         addDashboardMetric(metrics, "BATTERY LEVEL", batteryValue);
         addDashboardMetric(metrics, "FREE STORAGE", storageValue);
@@ -4246,13 +4248,13 @@ public class MainActivity extends FragmentActivity {
                     ? (int) ((used * 100L) / total)
                     : 0;
 
-            ramValue.setText(percentage + "%");
+            if (ramValue != null) ramValue.setText(percentage + "%");
             if (ramGauge != null) ramGauge.setPercentage(percentage);
             if (availableRamValue != null) availableRamValue.setText(formatStorage(available));
 
         } catch (Exception e) {
 
-            ramValue.setText("--");
+            if (ramValue != null) ramValue.setText("--");
             if (ramGauge != null) ramGauge.setPercentage(-1);
             if (availableRamValue != null) availableRamValue.setText("--");
         }
@@ -4335,7 +4337,7 @@ public class MainActivity extends FragmentActivity {
             String message = "Total RAM: " + formatStorage(total)
                     + "\nUsed RAM: " + formatStorage(used)
                     + "\nAvailable RAM: " + formatStorage(available)
-                    + "\nMemory usage: " + ramValue.getText().toString();
+                    + "\nMemory usage: " + (ramValue != null ? ramValue.getText().toString() : "--");
 
             showInformationDialog("Memory Information", message);
         } catch (Exception e) {
