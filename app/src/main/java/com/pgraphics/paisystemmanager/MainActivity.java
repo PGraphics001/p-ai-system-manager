@@ -671,7 +671,7 @@ public class MainActivity extends FragmentActivity {
 
         addSectionTitle(
                 "Recent Activity",
-                "Your dashboard activity"
+                "Your recent activity"
         );
 
         LinearLayout activityCard = new LinearLayout(this);
@@ -712,7 +712,7 @@ public class MainActivity extends FragmentActivity {
         detailsParams.leftMargin = dp(13);
 
         TextView activity = createText(
-                "Dashboard opened",
+                "P AI Home opened",
                 14,
                 WHITE,
                 true
@@ -749,7 +749,7 @@ public class MainActivity extends FragmentActivity {
                 true
         );
 
-        statusDot.setContentDescription("Dashboard ready");
+        statusDot.setContentDescription("P AI Home ready");
 
         activityCard.addView(
                 statusDot,
@@ -1068,7 +1068,7 @@ public class MainActivity extends FragmentActivity {
 
     private void showNavigationDrawer() {
         final String[] menuItems = {
-                "Dashboard", "App Manager", "Device Manager", "Tools", "Account Settings",
+                "Home", "App Manager", "Device Manager", "Tools", "Account Settings",
                 "Preferences", "Update Manager", "Help and About", "Log Out"
         };
 
@@ -1138,7 +1138,7 @@ public class MainActivity extends FragmentActivity {
 
         Toast.makeText(
                 this,
-                "You are on the dashboard.",
+                "You are on P AI Home.",
                 Toast.LENGTH_SHORT
         ).show();
     }
@@ -1524,7 +1524,7 @@ public class MainActivity extends FragmentActivity {
 
         TextView back = createText("‹", 32, CYAN, true);
         back.setGravity(Gravity.CENTER);
-        back.setContentDescription("Back to dashboard");
+        back.setContentDescription("Back to Home");
         header.addView(back, new LinearLayout.LayoutParams(dp(42), dp(44)));
         back.setOnClickListener(v -> returnToDashboard());
 
@@ -2721,7 +2721,7 @@ public class MainActivity extends FragmentActivity {
             if (!BiometricLoginManager.isAvailable(MainActivity.this)) {
                 new AlertDialog.Builder(MainActivity.this)
                         .setTitle("Biometric authentication unavailable")
-                        .setMessage("Set up fingerprint or face recognition in your Android phone's security settings, then try again. You can continue using your P AI password.")
+                        .setMessage("Set up fingerprint or face recognition in your Android phone's security settings, then try again. Automatic session sign-in remains available.")
                         .setPositiveButton("Open security settings", (dialog, which) -> {
                             try {
                                 startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
@@ -2738,7 +2738,7 @@ public class MainActivity extends FragmentActivity {
                     ? "Disable biometric unlock?"
                     : "Enable biometric unlock?";
             String message = enabled
-                    ? "P AI will ask for your account password the next time you sign in."
+                    ? "P AI will stop asking for biometric verification and restore your saved session automatically."
                     : "Use your fingerprint or supported face recognition to unlock P AI on this device.";
 
             new AlertDialog.Builder(MainActivity.this)
