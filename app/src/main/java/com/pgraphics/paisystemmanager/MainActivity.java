@@ -6,6 +6,8 @@ import android.app.ActivityManager;
 import android.Manifest;
 import android.content.Intent;
 import android.content.Context;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.DocumentsContract;
@@ -28,9 +30,12 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.util.Log;
 
 import java.text.DecimalFormat;
 import java.io.InputStream;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.security.MessageDigest;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -91,6 +96,9 @@ public class MainActivity extends FragmentActivity {
 
     private AuthSessionManager sessionManager;
     private boolean signingOut = false;
+    private boolean startupFailed = false;
+    private String startupFailureDetails = "";
+    private static final String STARTUP_DIAGNOSTIC_TAG = "PAI_STARTUP_DIAGNOSTIC";
     private static final int REQUEST_FULL_CHARGE_NOTIFICATION_PERMISSION = 2103;
     private String pendingFullChargeAlarmAction;
     private static final int REQUEST_STORAGE_TREE = 2104;
@@ -162,23 +170,116 @@ public class MainActivity extends FragmentActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        getWindow().setStatusBarColor(BACKGROUND);
-        getWindow().setNavigationBarColor(BACKGROUND);
+        try {
+            getWindow().setStatusBarColor(BACKGROUND);
+            getWindow().setNavigationBarColor(BACKGROUND);
+            getWindow().getDecorView().setSystemUiVisibility(0);
 
-        getWindow().getDecorView().setSystemUiVisibility(0);
-
-        sessionManager = AuthSessionManager.getInstance(this);
-
-        buildDashboard();
-
-        updateDeviceInformation();
+            sessionManager = AuthSessionManager.getInstance(this);
+            buildDashboard();
+            updateDeviceInformation();
+        } catch (Throwable error) {
+            showStartupFailure(error, "MainActivity.onCreate");
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        if (startupFailed) return;
 
-        updateDeviceInformation();
+        try {
+            updateDeviceInformation();
+        } catch (Throwable error) {
+            showStartupFailure(error, "MainActivity.onResume");
+        }
+    }
+
+    /**
+     * Keeps startup failures visible and captures a copyable stack trace instead
+     * of allowing the Home screen initialization to close the whole app.
+     */
+    private void showStartupFailure(Throwable error, String stage) {
+        startupFailed = true;
+
+        StringWriter trace = new StringWriter();
+        if (error != null) {
+            error.printStackTrace(new PrintWriter(trace));
+        } else {
+            trace.append("Unknown startup error.");
+        }
+
+        startupFailureDetails = "P AI STARTUP DIAGNOSTIC\\n"
+                + "Stage: " + stage + "\\n"
+                + "Android: " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")\\n"
+                + "Device: " + Build.MANUFACTURER + " " + Build.MODEL + "\\n\\n"
+                + trace.toString();
+
+        Log.e(STARTUP_DIAGNOSTIC_TAG, startupFailureDetails, error);
+
+        try {
+            LinearLayout panel = new LinearLayout(this);
+            panel.setOrientation(LinearLayout.VERTICAL);
+            panel.setPadding(dp(22), dp(28), dp(22), dp(24));
+            panel.setBackgroundColor(BACKGROUND);
+
+            TextView heading = new TextView(this);
+            heading.setText("P AI HOME COULD NOT START");
+            heading.setTextColor(CYAN);
+            heading.setTextSize(20);
+            heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            panel.addView(heading);
+
+            TextView message = new TextView(this);
+            message.setText("P AI has safely stopped Home-screen initialization. Your saved account and data have not been cleared. Copy the diagnostic details below and send them to the developer for a precise fix.");
+            message.setTextColor(WHITE);
+            message.setTextSize(14);
+            message.setPadding(0, dp(14), 0, dp(18));
+            panel.addView(message);
+
+            TextView copy = new TextView(this);
+            copy.setText("COPY ERROR DETAILS");
+            copy.setTextColor(BACKGROUND);
+            copy.setTextSize(14);
+            copy.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            copy.setGravity(Gravity.CENTER);
+            copy.setPadding(dp(14), dp(14), dp(14), dp(14));
+            copy.setBackground(PAITheme.createTechBarBackground());
+            copy.setOnClickListener(view -> {
+                try {
+                    ClipboardManager clipboard = (ClipboardManager) getSystemService(
+                            Context.CLIPBOARD_SERVICE);
+                    if (clipboard != null) {
+                        clipboard.setPrimaryClip(ClipData.newPlainText(
+                                "P AI startup diagnostic", startupFailureDetails));
+                        Toast.makeText(this, "Diagnostic copied. Review it for private information before sharing.",
+                                Toast.LENGTH_LONG).show();
+                    }
+                } catch (Exception copyError) {
+                    Log.e(STARTUP_DIAGNOSTIC_TAG, "Could not copy startup diagnostic", copyError);
+                    Toast.makeText(this, "Unable to copy diagnostic details.",
+                            Toast.LENGTH_SHORT).show();
+                }
+            });
+            panel.addView(copy);
+
+            TextView summary = new TextView(this);
+            String errorName = error == null ? "Unknown error"
+                    : error.getClass().getSimpleName() + ": " + String.valueOf(error.getMessage());
+            summary.setText("ERROR SUMMARY\\n" + errorName
+                    + "\\n\\nDiagnostic tag: " + STARTUP_DIAGNOSTIC_TAG);
+            summary.setTextColor(MUTED);
+            summary.setTextSize(12);
+            summary.setPadding(0, dp(18), 0, 0);
+            panel.addView(summary);
+
+            ScrollView scroll = new ScrollView(this);
+            scroll.addView(panel);
+            setContentView(scroll);
+        } catch (Throwable displayError) {
+            Log.e(STARTUP_DIAGNOSTIC_TAG,
+                    "Unable to display startup diagnostic screen", displayError);
+        }
     }
 
     // =========================================================
