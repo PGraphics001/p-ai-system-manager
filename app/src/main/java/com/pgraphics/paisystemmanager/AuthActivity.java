@@ -668,7 +668,9 @@ public class AuthActivity extends FragmentActivity {
 
                                 if (result != null && result.success) {
                                     showMessage("Welcome back!");
-                                    offerBiometricSetup(result.userId);
+                                    // Persistent Supabase session handles future launches.
+                                    // Biometric unlock remains an optional user-controlled setting.
+                                    openMainActivity();
                                 } else {
                                     showMessage(result == null
                                             || result.message == null
@@ -683,40 +685,6 @@ public class AuthActivity extends FragmentActivity {
             Log.e(TAG, "Login error", e);
             showMessage("Unable to sign in.");
         }
-    }
-
-    private void offerBiometricSetup(String userId) {
-        if (userId == null || userId.trim().isEmpty()
-                || BiometricLoginManager.isEnabledForUser(this, userId)
-                || !BiometricLoginManager.isAvailable(this)) {
-            openMainActivity();
-            return;
-        }
-
-        new AlertDialog.Builder(this)
-                .setTitle("Enable biometric unlock?")
-                .setMessage("Use your fingerprint or supported face recognition to open P AI next time. Your Supabase password remains protected and is never replaced by biometric data.")
-                .setPositiveButton("Enable", (dialog, which) ->
-                        BiometricLoginManager.authenticate(
-                                AuthActivity.this,
-                                "Enable P AI biometric unlock",
-                                "Verify your identity to enable quick sign-in.",
-                                "Cancel",
-                                (success, errorMessage) -> runOnUiThread(() -> {
-                                    if (isFinishing() || isDestroyed()) return;
-                                    if (success) {
-                                        BiometricLoginManager.setEnabledForUser(
-                                                AuthActivity.this, userId, true);
-                                        showMessage("Biometric unlock enabled.");
-                                    } else {
-                                        showMessage("Biometric unlock was not enabled.");
-                                    }
-                                    openMainActivity();
-                                })
-                        ))
-                .setNegativeButton("Not now", (dialog, which) -> openMainActivity())
-                .setOnCancelListener(dialog -> openMainActivity())
-                .show();
     }
 
     // =========================================================
