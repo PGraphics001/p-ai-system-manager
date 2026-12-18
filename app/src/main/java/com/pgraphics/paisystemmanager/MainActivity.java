@@ -1,6 +1,8 @@
 package com.pgraphics.paisystemmanager;
 
 import androidx.fragment.app.FragmentActivity;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.app.AlertDialog;
 import android.app.ActivityManager;
 import android.Manifest;
@@ -22,11 +24,14 @@ import android.os.Environment;
 import android.os.StatFs;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.animation.LinearInterpolator;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -95,6 +100,8 @@ public class MainActivity extends FragmentActivity {
     private TextView statusMessage;
 
     private AuthSessionManager sessionManager;
+    private AlertDialog activeAntivirusScanDialog;
+    private ObjectAnimator activeAntivirusScanAnimator;
     private boolean signingOut = false;
     private boolean startupFailed = false;
     private String startupFailureDetails = "";
@@ -2997,7 +3004,7 @@ public class MainActivity extends FragmentActivity {
         LinearLayout cleanerFeature = createMaintenanceFeatureCard(
                 "🧹", "DEVICE JUNK CLEANER",
                 "Scan user-approved folders and review temporary files before deletion.",
-                "SCAN STORAGE", CYAN, this::showJunkCleaner);
+                "SCAN STORAGE", CYAN, view -> showJunkCleaner());
         LinearLayout.LayoutParams cleanerParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cleanerParams.topMargin = dp(12);
@@ -3008,11 +3015,11 @@ public class MainActivity extends FragmentActivity {
         LinearLayout boostFeature = createMaintenanceFeatureCard(
                 "🚀", "SYSTEM BOOST",
                 "Check RAM and run safe app-process maintenance.",
-                "BOOST", PAITheme.ELECTRIC_BLUE, this::showSystemBoost);
+                "BOOST", PAITheme.ELECTRIC_BLUE, view -> showSystemBoost());
         LinearLayout coolerFeature = createMaintenanceFeatureCard(
                 "🌀", "CPU COOLER",
                 "Check thermal status and get safe cooling guidance.",
-                "CHECK", CYAN, this::showCpuCooler);
+                "CHECK", CYAN, view -> showCpuCooler());
         LinearLayout.LayoutParams boostParams = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         boostParams.rightMargin = dp(6);
