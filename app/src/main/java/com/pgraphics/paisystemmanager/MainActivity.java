@@ -1548,6 +1548,271 @@ public class MainActivity extends FragmentActivity {
         }
     }
 
+    private interface MaintenanceTask {
+        String execute() throws Exception;
+    }
+
+    /**
+     * Shared animated interaction for maintenance actions. The animation is a
+     * visual progress cue; the task result is always based on the real operation.
+     */
+    private void showAnimatedMaintenanceTool(String title, String iconText,
+                                               String description, String actionLabel,
+                                               boolean sweepMotion,
+                                               MaintenanceTask task) {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setGravity(Gravity.CENTER_HORIZONTAL);
+        panel.setPadding(dp(22), dp(18), dp(22), dp(18));
+        panel.setBackground(roundedBackground(PANEL, 18, CYAN));
+
+        TextView icon = createText(iconText, 64, CYAN, true);
+        icon.setGravity(Gravity.CENTER);
+        panel.addView(icon, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(112)));
+
+        TextView detail = createText(description, 12, WHITE, false);
+        detail.setGravity(Gravity.CENTER);
+        detail.setLineSpacing(dp(3), 1.0f);
+        panel.addView(detail);
+
+        ProgressBar progress = new ProgressBar(this, null,
+                android.R.attr.progressBarStyleHorizontal);
+        progress.setIndeterminate(true);
+        progress.setVisibility(View.GONE);
+        LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(5));
+        progressParams.topMargin = dp(18);
+        panel.addView(progress, progressParams);
+
+        TextView status = createText("Ready when you are.", 12, MUTED, false);
+        status.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        statusParams.topMargin = dp(12);
+        panel.addView(status, statusParams);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setView(panel)
+                .setPositiveButton(actionLabel, null)
+                .setNegativeButton("CLOSE", null)
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, false);
+
+        final boolean[] running = {false};
+        final boolean[] completed = {false};
+        final ObjectAnimator[] animator = {null};
+        dialog.setOnDismissListener(ignored -> {
+            if (animator[0] != null) animator[0].cancel();
+        });
+
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            if (completed[0]) {
+                dialog.dismiss();
+                return;
+            }
+            if (running[0]) return;
+            running[0] = true;
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+            status.setText("P AI is working. Please wait…");
+            progress.setVisibility(View.VISIBLE);
+            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+
+            if ("🧹".equals(iconText)) {
+                animator[0] = ObjectAnimator.ofFloat(icon, View.ROTATION,
+                        -28f, 28f, -28f);
+                animator[0].setDuration(420L);
+            } else if ("🚀".equals(iconText)) {
+                animator[0] = ObjectAnimator.ofFloat(icon, View.TRANSLATION_Y,
+                        0f, -dp(22), 0f);
+                animator[0].setDuration(650L);
+            } else {
+                animator[0] = ObjectAnimator.ofFloat(icon, View.ROTATION,
+                        0f, 360f);
+                animator[0].setDuration(900L);
+                animator[0].setInterpolator(new LinearInterpolator());
+            }
+            animator[0].setRepeatCount(ValueAnimator.INFINITE);
+            animator[0].start();
+
+            new android.os.Handler(getMainLooper()).postDelayed(() ->
+                    new Thread(() -> {
+                        String result;
+                        try {
+                            result = task.execute();
+                        } catch (Exception exception) {
+                            android.util.Log.e("PAI_MAINTENANCE",
+                                    "Maintenance action failed: " + title, exception);
+                            result = "P AI could not complete this operation. Please try again.";
+                        }
+                        final String finalResult = result;
+                        runOnUiThread(() -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            if (animator[0] != null) animator[0].cancel();
+                            icon.setRotation(0f);
+                            icon.setTranslationY(0f);
+                            progress.setVisibility(View.GONE);
+                            detail.setText(finalResult);
+                            status.setText("Operation finished — review the actual result above.");
+                            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText("DONE");
+                            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+                            completed[0] = true;
+                            running[0] = false;
+                        });
+                    }, "PAI-Maintenance-Action").start(), 1800L);
+        });
+    }
+
+    private void showJunkCleaner() {
+        long currentCache = getDirectorySize(getCacheDir());
+        if (getExternalCacheDir() != null) {
+            currentCache += getDirectorySize(getExternalCacheDir());
+        }
+        final long cacheBefore = currentCache;
+        showAnimatedMaintenanceTool(
+                "P AI JUNK CLEANER", "🧹",
+                "A sweeping action clears P AI's own temporary cache. Android protects other apps' private caches and personal files.\n\nCurrent P AI cache: "
+                        + formatStorage(cacheBefore),
+                "START SWEEP", true, () -> {
+                    long before = getDirectorySize(getCacheDir());
+                    deleteCacheContents(getCacheDir());
+                    if (getExternalCacheDir() != null) {
+                        before += getDirectorySize(getExternalCacheDir());
+                        deleteCacheContents(getExternalCacheDir());
+                    }
+                    return "SWEEP COMPLETE\nTemporary P AI cache removed: "
+                            + formatStorage(before)
+                            + "\nYour chats, account, settings and personal files were not targeted."
+                            + "\nOther apps' private caches were not accessed.";
+                });
+    }
+
+    private void showSystemBoost() {
+        showAnimatedMaintenanceTool(
+                "P AI SYSTEM BOOST", "🚀",
+                "Run a safe performance check and request cleanup of unused memory in P AI's own process. Android controls memory and background apps for the rest of the device.",
+                "BOOST NOW", false, () -> {
+                    Runtime.getRuntime().gc();
+                    ActivityManager manager =
+                            (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+                    if (manager == null) {
+                        return "BOOST CHECK COMPLETE\nAndroid did not provide memory readings.";
+                    }
+                    ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+                    manager.getMemoryInfo(memory);
+                    long used = Math.max(0L, memory.totalMem - memory.availMem);
+                    int usage = memory.totalMem > 0
+                            ? (int) (used * 100L / memory.totalMem) : -1;
+                    return "BOOST SEQUENCE COMPLETE\nAndroid-reported available RAM: "
+                            + formatStorage(memory.availMem)
+                            + "\nRAM use: " + (usage >= 0 ? usage + "%" : "Unavailable")
+                            + "\nLow-memory warning: " + (memory.lowMemory ? "Active" : "Not active")
+                            + "\nP AI requested cleanup of unused objects in its own process. Android does not allow P AI to force-stop other apps or guarantee a device-wide speed increase.";
+                });
+    }
+
+    private void showCpuCooler() {
+        showAnimatedMaintenanceTool(
+                "P AI CPU COOLER", "🌀",
+                "The fan animation represents a thermal check. P AI reads temperatures and thermal status exposed by Android; it cannot physically cool the processor.",
+                "CHECK TEMPERATURE", false, () -> {
+                    String batteryTemperature = "Not reported";
+                    Intent battery = registerReceiver(null,
+                            new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                    if (battery != null) {
+                        int raw = battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1);
+                        if (raw >= 0) {
+                            batteryTemperature = String.format(java.util.Locale.US,
+                                    "%.1f °C", raw / 10.0);
+                        }
+                    }
+                    String thermal = "Not exposed by this device";
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        android.os.PowerManager power =
+                                (android.os.PowerManager) getSystemService(POWER_SERVICE);
+                        if (power != null) {
+                            int value = power.getCurrentThermalStatus();
+                            switch (value) {
+                                case android.os.PowerManager.THERMAL_STATUS_NONE:
+                                    thermal = "Normal"; break;
+                                case android.os.PowerManager.THERMAL_STATUS_LIGHT:
+                                    thermal = "Light"; break;
+                                case android.os.PowerManager.THERMAL_STATUS_MODERATE:
+                                    thermal = "Moderate"; break;
+                                case android.os.PowerManager.THERMAL_STATUS_SEVERE:
+                                    thermal = "Severe"; break;
+                                case android.os.PowerManager.THERMAL_STATUS_CRITICAL:
+                                    thermal = "Critical"; break;
+                                case android.os.PowerManager.THERMAL_STATUS_EMERGENCY:
+                                    thermal = "Emergency"; break;
+                                case android.os.PowerManager.THERMAL_STATUS_SHUTDOWN:
+                                    thermal = "Shutdown"; break;
+                                default:
+                                    thermal = "Not reported"; break;
+                            }
+                        }
+                    }
+                    String advice = "If the phone feels hot, pause demanding games/apps, disconnect charging if it adds heat, move out of sunlight and let it cool naturally.";
+                    return "THERMAL CHECK COMPLETE\nBattery temperature: "
+                            + batteryTemperature + "\nAndroid thermal status: " + thermal
+                            + "\n\n" + advice
+                            + "\n\nThe animation does not alter hardware temperature.";
+                });
+    }
+
+    private void showAntivirusScanningDialog() {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setGravity(Gravity.CENTER_HORIZONTAL);
+        panel.setPadding(dp(22), dp(18), dp(22), dp(18));
+        panel.setBackground(roundedBackground(PANEL, 18, CYAN));
+
+        TextView radar = createText("🛡️", 62, CYAN, true);
+        radar.setGravity(Gravity.CENTER);
+        panel.addView(radar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(110)));
+        ProgressBar progress = new ProgressBar(this, null,
+                android.R.attr.progressBarStyleHorizontal);
+        progress.setIndeterminate(true);
+        panel.addView(progress, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(5)));
+        TextView status = createText(
+                "Inspecting the folder you selected. P AI is reading files and calculating SHA-256 fingerprints.",
+                12, WHITE, false);
+        status.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        statusParams.topMargin = dp(14);
+        panel.addView(status, statusParams);
+
+        activeAntivirusScanDialog = new AlertDialog.Builder(this)
+                .setTitle("P AI ANTIVIRUS SCAN")
+                .setView(panel)
+                .setCancelable(false)
+                .create();
+        activeAntivirusScanDialog.show();
+        PAITheme.styleDialog(activeAntivirusScanDialog, false);
+        activeAntivirusScanAnimator = ObjectAnimator.ofFloat(radar, View.ROTATION,
+                0f, 360f);
+        activeAntivirusScanAnimator.setDuration(1100L);
+        activeAntivirusScanAnimator.setRepeatCount(ValueAnimator.INFINITE);
+        activeAntivirusScanAnimator.setInterpolator(new LinearInterpolator());
+        activeAntivirusScanAnimator.start();
+    }
+
+    private void dismissAntivirusScanningDialog() {
+        if (activeAntivirusScanAnimator != null) {
+            activeAntivirusScanAnimator.cancel();
+            activeAntivirusScanAnimator = null;
+        }
+        if (activeAntivirusScanDialog != null) {
+            activeAntivirusScanDialog.dismiss();
+            activeAntivirusScanDialog = null;
+        }
+    }
+
     private void confirmClearOwnCache() {
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("CLEAR P AI CACHE?")
