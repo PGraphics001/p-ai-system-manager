@@ -104,6 +104,9 @@ public class MainActivity extends FragmentActivity {
     private static final int REQUEST_STORAGE_TREE = 2104;
     private static final int REQUEST_APK_INSPECTION = 2105;
     private static final int REQUEST_DEVICE_FILE_SCAN = 2106;
+    private static final int REQUEST_JUNK_CLEANER_TREE = 2107;
+    private static final int MAX_JUNK_SCAN_DOCUMENTS = 6000;
+    private static final int MAX_JUNK_CANDIDATES = 250;
     private static final int MAX_DEVICE_SCAN_DOCUMENTS = 3000;
     private static final long MAX_DEVICE_SCAN_BYTES = 512L * 1024L * 1024L;
     private static final long MAX_DEVICE_SCAN_FILE_BYTES = 100L * 1024L * 1024L;
@@ -130,6 +133,27 @@ public class MainActivity extends FragmentActivity {
         final List<StorageScanEntry> largestFiles = new ArrayList<>();
     }
 
+
+    private static class JunkCandidate {
+        final Uri uri;
+        final String name;
+        final long size;
+        JunkCandidate(Uri uri, String name, long size) {
+            this.uri = uri;
+            this.name = name;
+            this.size = Math.max(0L, size);
+        }
+    }
+
+    private static class JunkScanResult {
+        String folderName = "Selected folder";
+        int filesSeen;
+        int foldersSeen;
+        int skipped;
+        boolean limitReached;
+        long candidateBytes;
+        final List<JunkCandidate> candidates = new ArrayList<>();
+    }
 
     private static class DeviceFileFingerprint {
         final String name;
@@ -2738,6 +2762,40 @@ public class MainActivity extends FragmentActivity {
         setContentView(root);
     }
 
+    private LinearLayout createMaintenanceFeatureCard(String iconText, String title,
+                                                       String description, String action,
+                                                       int accent, View.OnClickListener listener) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(13), dp(14), dp(13));
+        card.setBackground(roundedBackground(PANEL, 16, accent));
+        card.setClickable(true);
+        card.setFocusable(true);
+        TextView icon = createText(iconText, 34, accent, true);
+        icon.setGravity(Gravity.CENTER);
+        card.addView(icon, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
+        TextView name = createText(title, 12, WHITE, true);
+        name.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        nameParams.topMargin = dp(7);
+        card.addView(name, nameParams);
+        TextView detail = createText(description, 10, MUTED, false);
+        detail.setGravity(Gravity.CENTER);
+        detail.setLineSpacing(dp(2), 1f);
+        LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        detailParams.topMargin = dp(6);
+        card.addView(detail, detailParams);
+        TextView actionText = createText(action + "  ›", 10, accent, true);
+        actionText.setGravity(Gravity.CENTER);
+        actionText.setPadding(0, dp(12), 0, dp(1));
+        card.addView(actionText);
+        card.setOnClickListener(listener);
+        return card;
+    }
+
     // =========================================================
     // OFFLINE FULL-CHARGE ALARM CONTROLS
     // =========================================================
@@ -3770,6 +3828,13 @@ public class MainActivity extends FragmentActivity {
         if (requestCode == REQUEST_DEVICE_FILE_SCAN) {
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
                 startDeviceFileScan(data);
+            }
+            return;
+        }
+
+        if (requestCode == REQUEST_JUNK_CLEANER_TREE) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                startJunkScan(data);
             }
             return;
         }
