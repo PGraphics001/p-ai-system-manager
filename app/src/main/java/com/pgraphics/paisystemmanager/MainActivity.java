@@ -2623,52 +2623,198 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void showCpuCooler() {
-        showAnimatedMaintenanceTool(
-                "P AI CPU COOLER", "🌀",
-                "The fan animation represents a thermal check. P AI reads temperatures and thermal status exposed by Android; it cannot physically cool the processor.",
-                "CHECK TEMPERATURE", false, () -> {
-                    String batteryTemperature = "Not reported";
-                    Intent battery = registerReceiver(null,
-                            new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-                    if (battery != null) {
-                        int raw = battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1);
-                        if (raw >= 0) {
-                            batteryTemperature = String.format(java.util.Locale.US,
-                                    "%.1f °C", raw / 10.0);
-                        }
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(20), dp(20), dp(20), dp(20));
+        page.setBackgroundColor(Color.rgb(5, 16, 39));
+
+        TextView brand = createText("P AI", 30, WHITE, true);
+        brand.setGravity(Gravity.CENTER);
+        page.addView(brand, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
+
+        TextView heading = createText("CPU COOLER", 21, CYAN, true);
+        heading.setGravity(Gravity.CENTER);
+        page.addView(heading);
+
+        TextView intro = createText(
+                "Thermal monitoring and practical cooling guidance. Android may expose battery temperature and device thermal status, but not the processor's exact temperature.",
+                12, MUTED, false);
+        intro.setGravity(Gravity.CENTER);
+        intro.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams introParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        introParams.topMargin = dp(8);
+        page.addView(intro, introParams);
+
+        TextView temperature = createText("--.- °C", 42, WHITE, true);
+        temperature.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams temperatureParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(100));
+        temperatureParams.topMargin = dp(18);
+        page.addView(temperature, temperatureParams);
+
+        TextView temperatureLabel = createText(
+                "BATTERY TEMPERATURE READING", 11, CYAN, true);
+        temperatureLabel.setGravity(Gravity.CENTER);
+        page.addView(temperatureLabel);
+
+        LinearLayout thermalCard = new LinearLayout(this);
+        thermalCard.setOrientation(LinearLayout.VERTICAL);
+        thermalCard.setPadding(dp(15), dp(14), dp(15), dp(14));
+        thermalCard.setBackground(roundedBackground(PANEL, 16, CYAN));
+        LinearLayout.LayoutParams thermalParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        thermalParams.topMargin = dp(20);
+        page.addView(thermalCard, thermalParams);
+
+        TextView condition = createText("THERMAL CONDITION — Not checked", 15, WHITE, true);
+        thermalCard.addView(condition);
+        TextView androidStatus = createText("Android thermal status: Not checked", 12, MUTED, false);
+        LinearLayout.LayoutParams androidStatusParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        androidStatusParams.topMargin = dp(9);
+        thermalCard.addView(androidStatus, androidStatusParams);
+        TextView batteryState = createText("Battery state: Not checked", 12, MUTED, false);
+        LinearLayout.LayoutParams batteryStateParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        batteryStateParams.topMargin = dp(7);
+        thermalCard.addView(batteryState, batteryStateParams);
+
+        TextView advice = createText(
+                "Run a thermal check to receive guidance based on readings available from Android.",
+                13, WHITE, false);
+        advice.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams adviceParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        adviceParams.topMargin = dp(18);
+        page.addView(advice, adviceParams);
+
+        TextView limitation = createText(
+                "P AI cannot physically cool the processor or control the phone's cooling hardware. Temperature readings may be unavailable on some devices.",
+                11, MUTED, false);
+        limitation.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams limitationParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        limitationParams.topMargin = dp(12);
+        page.addView(limitation, limitationParams);
+
+        android.widget.Button refresh = new android.widget.Button(this);
+        refresh.setText("CHECK TEMPERATURE");
+        refresh.setAllCaps(false);
+        refresh.setTextColor(Color.WHITE);
+        refresh.setBackground(roundedBackground(Color.rgb(0, 105, 235), 26, CYAN));
+        LinearLayout.LayoutParams refreshParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(54));
+        refreshParams.topMargin = dp(22);
+        page.addView(refresh, refreshParams);
+
+        android.widget.Button close = new android.widget.Button(this);
+        close.setText("CLOSE");
+        close.setAllCaps(false);
+        close.setTextColor(CYAN);
+        close.setBackground(roundedBackground(PANEL, 26, CYAN));
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+        closeParams.topMargin = dp(9);
+        page.addView(close, closeParams);
+
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(page).create();
+        refresh.setOnClickListener(view -> {
+            String batteryTemperature = "Not reported";
+            double degrees = -1.0;
+            Intent battery = registerReceiver(null,
+                    new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            String charging = "Not reported";
+            if (battery != null) {
+                int raw = battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1);
+                if (raw >= 0) {
+                    degrees = raw / 10.0;
+                    batteryTemperature = String.format(java.util.Locale.US, "%.1f °C", degrees);
+                }
+                int plugged = battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
+                int status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+                charging = (status == BatteryManager.BATTERY_STATUS_CHARGING
+                        || status == BatteryManager.BATTERY_STATUS_FULL)
+                        ? "Charging" : (plugged != 0 ? "Connected to power" : "Not charging");
+            }
+
+            String thermal = "Not exposed by this Android version";
+            int thermalSeverity = -1;
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.os.PowerManager power =
+                        (android.os.PowerManager) getSystemService(POWER_SERVICE);
+                if (power != null) {
+                    thermalSeverity = power.getCurrentThermalStatus();
+                    switch (thermalSeverity) {
+                        case android.os.PowerManager.THERMAL_STATUS_NONE:
+                            thermal = "Normal"; break;
+                        case android.os.PowerManager.THERMAL_STATUS_LIGHT:
+                            thermal = "Light"; break;
+                        case android.os.PowerManager.THERMAL_STATUS_MODERATE:
+                            thermal = "Moderate"; break;
+                        case android.os.PowerManager.THERMAL_STATUS_SEVERE:
+                            thermal = "Severe"; break;
+                        case android.os.PowerManager.THERMAL_STATUS_CRITICAL:
+                            thermal = "Critical"; break;
+                        case android.os.PowerManager.THERMAL_STATUS_EMERGENCY:
+                            thermal = "Emergency"; break;
+                        case android.os.PowerManager.THERMAL_STATUS_SHUTDOWN:
+                            thermal = "Shutdown"; break;
+                        default:
+                            thermal = "Not reported"; break;
                     }
-                    String thermal = "Not exposed by this device";
-                    if (Build.VERSION.SDK_INT >= 29) {
-                        android.os.PowerManager power =
-                                (android.os.PowerManager) getSystemService(POWER_SERVICE);
-                        if (power != null) {
-                            int value = power.getCurrentThermalStatus();
-                            switch (value) {
-                                case android.os.PowerManager.THERMAL_STATUS_NONE:
-                                    thermal = "Normal"; break;
-                                case android.os.PowerManager.THERMAL_STATUS_LIGHT:
-                                    thermal = "Light"; break;
-                                case android.os.PowerManager.THERMAL_STATUS_MODERATE:
-                                    thermal = "Moderate"; break;
-                                case android.os.PowerManager.THERMAL_STATUS_SEVERE:
-                                    thermal = "Severe"; break;
-                                case android.os.PowerManager.THERMAL_STATUS_CRITICAL:
-                                    thermal = "Critical"; break;
-                                case android.os.PowerManager.THERMAL_STATUS_EMERGENCY:
-                                    thermal = "Emergency"; break;
-                                case android.os.PowerManager.THERMAL_STATUS_SHUTDOWN:
-                                    thermal = "Shutdown"; break;
-                                default:
-                                    thermal = "Not reported"; break;
-                            }
-                        }
-                    }
-                    String advice = "If the phone feels hot, pause demanding games/apps, disconnect charging if it adds heat, move out of sunlight and let it cool naturally.";
-                    return "THERMAL CHECK COMPLETE\nBattery temperature: "
-                            + batteryTemperature + "\nAndroid thermal status: " + thermal
-                            + "\n\n" + advice
-                            + "\n\nThe animation does not alter hardware temperature.";
-                });
+                }
+            }
+
+            String level = "Not enough data";
+            int levelColor = MUTED;
+            if (thermalSeverity >= android.os.PowerManager.THERMAL_STATUS_SEVERE) {
+                level = "High thermal warning";
+                levelColor = Color.rgb(255, 90, 75);
+            } else if (thermalSeverity >= android.os.PowerManager.THERMAL_STATUS_MODERATE) {
+                level = "Elevated thermal status";
+                levelColor = Color.rgb(255, 180, 65);
+            } else if (degrees >= 0.0 && degrees >= 40.0) {
+                level = "Battery temperature is high";
+                levelColor = Color.rgb(255, 145, 65);
+            } else if (degrees >= 0.0) {
+                level = degrees >= 35.0 ? "Battery is warm" : "Battery temperature is normal";
+                levelColor = degrees >= 35.0 ? Color.rgb(255, 200, 75) : GREEN;
+            } else if (thermalSeverity >= 0) {
+                level = "No elevated thermal status reported";
+                levelColor = GREEN;
+            }
+
+            String guidance;
+            if (thermalSeverity >= android.os.PowerManager.THERMAL_STATUS_SEVERE
+                    || (degrees >= 0.0 && degrees >= 40.0)) {
+                guidance = "Pause demanding games and apps. Stop charging if it is adding heat, move the phone out of direct sunlight, and let it cool naturally. If it remains unusually hot, stop using it and seek device support.";
+            } else if (thermalSeverity >= android.os.PowerManager.THERMAL_STATUS_MODERATE
+                    || (degrees >= 0.0 && degrees >= 35.0)) {
+                guidance = "Consider closing demanding tasks you started, reduce screen brightness, avoid direct sunlight, and allow the phone to rest if it feels hot.";
+            } else {
+                guidance = "No elevated heat warning was detected in the readings available to P AI. Keep vents unobstructed and avoid prolonged heavy use while charging.";
+            }
+
+            temperature.setText(batteryTemperature.equals("Not reported")
+                    ? "--.- °C" : batteryTemperature);
+            temperature.setTextColor(levelColor);
+            condition.setText("THERMAL CONDITION — " + level.toUpperCase(java.util.Locale.US));
+            condition.setTextColor(levelColor);
+            androidStatus.setText("Android thermal status: " + thermal);
+            batteryState.setText("Battery state: " + charging);
+            advice.setText(guidance);
+        });
+        close.setOnClickListener(view -> dialog.dismiss());
+        dialog.show();
+        PAITheme.styleDialog(dialog, false);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            dialog.getWindow().setLayout(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT);
+        }
     }
 
     private void showAntivirusScanningDialog() {
