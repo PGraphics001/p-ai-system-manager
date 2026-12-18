@@ -1690,27 +1690,291 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void showJunkCleaner() {
-        long currentCache = getDirectorySize(getCacheDir());
-        if (getExternalCacheDir() != null) {
-            currentCache += getDirectorySize(getExternalCacheDir());
+        long ownCache = getDirectorySize(getCacheDir());
+        if (getExternalCacheDir() != null) ownCache += getDirectorySize(getExternalCacheDir());
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(18), dp(16), dp(18), dp(16));
+        panel.setBackground(roundedBackground(PANEL, 18, CYAN));
+        TextView icon = createText("🧹", 54, CYAN, true);
+        icon.setGravity(Gravity.CENTER);
+        panel.addView(icon, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(76)));
+        TextView headline = createText("DEVICE-WIDE JUNK SCAN", 15, WHITE, true);
+        headline.setGravity(Gravity.CENTER);
+        panel.addView(headline);
+        TextView description = createText(
+                "Choose a shared-storage folder such as Downloads or Documents. P AI will inspect it for clearly temporary files, show you every proposed item, and wait for your approval before deleting anything.",
+                12, MUTED, false);
+        description.setGravity(Gravity.CENTER);
+        description.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams descParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        descParams.topMargin = dp(8);
+        panel.addView(description, descParams);
+        TextView cache = createText("P AI's own temporary cache: " + formatStorage(ownCache),
+                11, CYAN, true);
+        cache.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams cacheParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cacheParams.topMargin = dp(12);
+        panel.addView(cache, cacheParams);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("P AI JUNK CLEANER")
+                .setView(panel)
+                .setPositiveButton("SCAN DEVICE FOLDER", (d, w) -> openJunkCleanerPicker())
+                .setNeutralButton("ANDROID STORAGE", (d, w) -> openAndroidStorageSettings())
+                .setNegativeButton("CLOSE", null)
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, false);
+    }
+
+    private void openJunkCleanerPicker() {
+        try {
+            Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            startActivityForResult(picker, REQUEST_JUNK_CLEANER_TREE);
+        } catch (Exception exception) {
+            showMessage("Android's secure folder picker could not be opened.");
+            Log.e("PAI_JUNK_CLEANER", "Folder picker unavailable.", exception);
         }
-        final long cacheBefore = currentCache;
-        showAnimatedMaintenanceTool(
-                "P AI JUNK CLEANER", "🧹",
-                "A sweeping action clears P AI's own temporary cache. Android protects other apps' private caches and personal files.\n\nCurrent P AI cache: "
-                        + formatStorage(cacheBefore),
-                "START SWEEP", true, () -> {
-                    long before = getDirectorySize(getCacheDir());
-                    deleteCacheContents(getCacheDir());
-                    if (getExternalCacheDir() != null) {
-                        before += getDirectorySize(getExternalCacheDir());
-                        deleteCacheContents(getExternalCacheDir());
+    }
+
+    private void startJunkScan(Intent data) {
+        Uri treeUri = data.getData();
+        int flags = data.getFlags()
+                & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        try {
+            getContentResolver().takePersistableUriPermission(treeUri, flags);
+        } catch (Exception exception) {
+            Log.w("PAI_JUNK_CLEANER", "Using temporary folder permission.", exception);
+        }
+        AlertDialog scanning = new AlertDialog.Builder(this)
+                .setTitle("P AI IS SCANNING")
+                .setMessage("🧹  Inspecting the folder you selected…\\n\\nNo files will be deleted during this scan.")
+                .setCancelable(false)
+                .create();
+        scanning.show();
+        PAITheme.styleDialog(scanning, false);
+        new Thread(() -> {
+            JunkScanResult result = scanJunkFolder(treeUri);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                scanning.dismiss();
+                showJunkScanReview(result);
+            });
+        }, "PAI-Junk-Folder-Scan").start();
+    }
+
+    private JunkScanResult scanJunkFolder(Uri treeUri) {
+        JunkScanResult result = new JunkScanResult();
+        ArrayDeque<StorageScanNode> pending = new ArrayDeque<>();
+        Set<String> visited = new HashSet<>();
+        String[] projection = {
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_SIZE
+        };
+        try {
+            String rootId = DocumentsContract.getTreeDocumentId(treeUri);
+            Uri rootUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId);
+            pending.add(new StorageScanNode(rootUri, 0));
+            visited.add(rootId);
+            try (Cursor root = getContentResolver().query(rootUri,
+                    new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME},
+                    null, null, null)) {
+                if (root != null && root.moveToFirst()) {
+                    int nameCol = root.getColumnIndex(
+                            DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+                    if (nameCol >= 0) result.folderName = root.getString(nameCol);
+                }
+            }
+        } catch (Exception exception) {
+            result.skipped++;
+            return result;
+        }
+
+        int examined = 0;
+        while (!pending.isEmpty() && result.candidates.size() < MAX_JUNK_CANDIDATES) {
+            StorageScanNode node = pending.removeFirst();
+            if (node.depth > MAX_STORAGE_SCAN_DEPTH) {
+                result.limitReached = true;
+                continue;
+            }
+            try {
+                String parentId = DocumentsContract.getDocumentId(node.documentUri);
+                Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId);
+                try (Cursor cursor = getContentResolver().query(children, projection,
+                        null, null, null)) {
+                    if (cursor == null) {
+                        result.skipped++;
+                        continue;
                     }
-                    return "SWEEP COMPLETE\nTemporary P AI cache removed: "
-                            + formatStorage(before)
-                            + "\nYour chats, account, settings and personal files were not targeted."
-                            + "\nOther apps' private caches were not accessed.";
-                });
+                    int idCol = cursor.getColumnIndex(
+                            DocumentsContract.Document.COLUMN_DOCUMENT_ID);
+                    int nameCol = cursor.getColumnIndex(
+                            DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+                    int mimeCol = cursor.getColumnIndex(
+                            DocumentsContract.Document.COLUMN_MIME_TYPE);
+                    int sizeCol = cursor.getColumnIndex(
+                            DocumentsContract.Document.COLUMN_SIZE);
+                    while (cursor.moveToNext()) {
+                        examined++;
+                        if (examined > MAX_JUNK_SCAN_DOCUMENTS) {
+                            result.limitReached = true;
+                            pending.clear();
+                            break;
+                        }
+                        String id = idCol >= 0 ? cursor.getString(idCol) : null;
+                        String name = nameCol >= 0 ? cursor.getString(nameCol) : "";
+                        String mime = mimeCol >= 0 ? cursor.getString(mimeCol) : "";
+                        if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                            result.foldersSeen++;
+                            if (id != null && visited.add(id)) {
+                                pending.addLast(new StorageScanNode(
+                                        DocumentsContract.buildDocumentUriUsingTree(treeUri, id),
+                                        node.depth + 1));
+                            }
+                            continue;
+                        }
+                        result.filesSeen++;
+                        long size = sizeCol >= 0 && !cursor.isNull(sizeCol)
+                                ? Math.max(0L, cursor.getLong(sizeCol)) : 0L;
+                        if (id == null || !isConservativeJunkCandidate(name)) continue;
+                        Uri fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id);
+                        result.candidates.add(new JunkCandidate(fileUri, name, size));
+                        result.candidateBytes += size;
+                        if (result.candidates.size() >= MAX_JUNK_CANDIDATES) {
+                            result.limitReached = true;
+                            break;
+                        }
+                    }
+                }
+            } catch (Exception exception) {
+                result.skipped++;
+                Log.w("PAI_JUNK_CLEANER", "A selected folder could not be inspected.", exception);
+            }
+        }
+        return result;
+    }
+
+    private boolean isConservativeJunkCandidate(String fileName) {
+        if (fileName == null) return false;
+        String name = fileName.trim().toLowerCase(java.util.Locale.ROOT);
+        if (name.isEmpty()) return false;
+        return name.endsWith(".tmp") || name.endsWith(".temp")
+                || name.endsWith(".cache") || name.endsWith(".part")
+                || name.endsWith(".crdownload") || name.endsWith(".download")
+                || name.endsWith(".bak~") || name.endsWith("~");
+    }
+
+    private void showJunkScanReview(JunkScanResult result) {
+        if (result == null) return;
+        if (result.candidates.isEmpty()) {
+            String message = "Folder scanned: " + result.folderName
+                    + "\\nFiles checked: " + result.filesSeen
+                    + "\\nNo files matching P AI's conservative temporary-file rules were found."
+                    + (result.limitReached ? "\\nThe scan reached its safety limit." : "")
+                    + "\\n\\nThis covers only the folder you selected. Android-protected app caches and system areas are not accessible to ordinary apps.";
+            new AlertDialog.Builder(this).setTitle("JUNK SCAN RESULTS")
+                    .setMessage(message)
+                    .setPositiveButton("SCAN ANOTHER FOLDER", (d, w) -> openJunkCleanerPicker())
+                    .setNeutralButton("ANDROID STORAGE", (d, w) -> openAndroidStorageSettings())
+                    .setNegativeButton("DONE", null).show();
+            return;
+        }
+        String[] labels = new String[result.candidates.size()];
+        boolean[] checked = new boolean[result.candidates.size()];
+        for (int i = 0; i < result.candidates.size(); i++) {
+            JunkCandidate item = result.candidates.get(i);
+            labels[i] = item.name + "  •  " + formatStorage(item.size);
+            checked[i] = true;
+        }
+        AlertDialog review = new AlertDialog.Builder(this)
+                .setTitle("REVIEW CLEANUP ITEMS")
+                .setMultiChoiceItems(labels, checked, (d, which, isChecked) ->
+                        checked[which] = isChecked)
+                .setPositiveButton("DELETE SELECTED", (d, w) ->
+                        confirmJunkDeletion(result, checked))
+                .setNeutralButton("SCAN ANOTHER", (d, w) -> openJunkCleanerPicker())
+                .setNegativeButton("CANCEL", null)
+                .create();
+        review.setOnShowListener(ignored -> {
+            TextView message = review.findViewById(android.R.id.message);
+            if (message != null) message.setText("Folder: " + result.folderName
+                    + "\\nFound " + result.candidates.size() + " possible temporary files ("
+                    + formatStorage(result.candidateBytes)
+                    + "). Uncheck anything you want to keep. Nothing is removed until you confirm.");
+        });
+        review.show();
+        PAITheme.styleDialog(review, false);
+    }
+
+    private void confirmJunkDeletion(JunkScanResult result, boolean[] checked) {
+        int selected = 0;
+        long selectedBytes = 0L;
+        for (int i = 0; i < result.candidates.size(); i++) {
+            if (checked[i]) {
+                selected++;
+                selectedBytes += result.candidates.get(i).size;
+            }
+        }
+        if (selected == 0) {
+            showMessage("No cleanup items were selected.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("CONFIRM DEVICE CLEANUP")
+                .setMessage("Delete " + selected + " selected temporary files (about "
+                        + formatStorage(selectedBytes) + ") from " + result.folderName
+                        + "? This action cannot always be undone. Photos, videos, documents, APKs and archives are excluded by P AI's file rules.")
+                .setPositiveButton("DELETE FILES", (d, w) -> deleteApprovedJunk(result, checked))
+                .setNegativeButton("KEEP FILES", null)
+                .show();
+    }
+
+    private void deleteApprovedJunk(JunkScanResult result, boolean[] checked) {
+        new Thread(() -> {
+            int deleted = 0;
+            int failed = 0;
+            long freed = 0L;
+            for (int i = 0; i < result.candidates.size(); i++) {
+                if (!checked[i]) continue;
+                JunkCandidate item = result.candidates.get(i);
+                try {
+                    if (DocumentsContract.deleteDocument(getContentResolver(), item.uri)) {
+                        deleted++;
+                        freed += item.size;
+                    } else {
+                        failed++;
+                    }
+                } catch (Exception exception) {
+                    failed++;
+                    Log.w("PAI_JUNK_CLEANER", "A user-approved temporary file could not be deleted.", exception);
+                }
+            }
+            final int removed = deleted;
+            final int errors = failed;
+            final long bytes = freed;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                new AlertDialog.Builder(this)
+                        .setTitle("CLEANUP REPORT")
+                        .setMessage("Files successfully deleted: " + removed
+                                + "\\nFiles not deleted: " + errors
+                                + "\\nReported space recovered: " + formatStorage(bytes)
+                                + "\\n\\nOnly the selected folder was cleaned. Android may take time to refresh free-space figures.")
+                        .setPositiveButton("DONE", null)
+                        .setNeutralButton("SCAN AGAIN", (d, w) -> openJunkCleanerPicker())
+                        .show();
+            });
+        }, "PAI-Approved-Junk-Deletion").start();
     }
 
     private void showSystemBoost() {
