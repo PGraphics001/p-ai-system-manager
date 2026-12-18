@@ -1544,160 +1544,268 @@ public class MainActivity extends FragmentActivity {
     // =========================================================
 
     private void openAppManager() {
-
         try {
-            Intent launcherIntent = new Intent(Intent.ACTION_MAIN);
-            launcherIntent.addCategory(Intent.CATEGORY_LAUNCHER);
-
-            java.util.List<android.content.pm.ResolveInfo> apps =
-                    getPackageManager().queryIntentActivities(launcherIntent, 0);
-
-            java.util.Collections.sort(apps, (first, second) ->
+            final PackageManager packageManager = getPackageManager();
+            final ArrayList<android.content.pm.ApplicationInfo> installedApps =
+                    new ArrayList<>(packageManager.getInstalledApplications(
+                            PackageManager.GET_META_DATA));
+            Collections.sort(installedApps, (first, second) ->
                     String.CASE_INSENSITIVE_ORDER.compare(
-                            first.loadLabel(getPackageManager()).toString(),
-                            second.loadLabel(getPackageManager()).toString()
-                    )
-            );
+                            first.loadLabel(packageManager).toString(),
+                            second.loadLabel(packageManager).toString()));
 
-            if (apps.isEmpty()) {
-                showInformationDialog("App Manager",
-                        "No launchable applications were found.");
-                return;
-            }
+            LinearLayout root = new LinearLayout(this);
+            root.setOrientation(LinearLayout.VERTICAL);
+            root.setBackground(PAITheme.createTechBackground());
 
-            final java.util.ArrayList<android.content.pm.ResolveInfo> filteredApps =
-                    new java.util.ArrayList<>(apps);
-            final android.widget.ArrayAdapter<String> adapter =
-                    new android.widget.ArrayAdapter<>(this,
-                            android.R.layout.simple_list_item_1);
+            LinearLayout header = new LinearLayout(this);
+            header.setOrientation(LinearLayout.HORIZONTAL);
+            header.setGravity(Gravity.CENTER_VERTICAL);
+            header.setPadding(dp(16), dp(12), dp(16), dp(12));
+            header.setBackground(PAITheme.createTechBarBackground());
 
-            LinearLayout panel = new LinearLayout(this);
-            panel.setOrientation(LinearLayout.VERTICAL);
-            panel.setPadding(dp(16), dp(10), dp(16), dp(8));
+            TextView back = createText("‹", 32, CYAN, true);
+            back.setGravity(Gravity.CENTER);
+            header.addView(back, new LinearLayout.LayoutParams(dp(42), dp(46)));
+            back.setOnClickListener(v -> buildDashboard());
 
-            TextView summary = createText(
-                    apps.size() + " launchable applications • Search by app or package name",
-                    11, MUTED, false
-            );
-            summary.setPadding(0, 0, 0, dp(10));
-            panel.addView(summary);
+            LinearLayout heading = new LinearLayout(this);
+            heading.setOrientation(LinearLayout.VERTICAL);
+            TextView title = createText("P AI APP MANAGER", 17, WHITE, true);
+            TextView subtitle = createText("INSTALLED APPLICATIONS", 10, CYAN, true);
+            heading.addView(title);
+            heading.addView(subtitle);
+            header.addView(heading, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            root.addView(header);
 
-            LinearLayout maintenanceRow = new LinearLayout(this);
-            maintenanceRow.setOrientation(LinearLayout.HORIZONTAL);
-            maintenanceRow.setGravity(Gravity.CENTER_VERTICAL);
-            maintenanceRow.setPadding(dp(12), dp(9), dp(10), dp(9));
-            maintenanceRow.setBackground(roundedBackground(PANEL_LIGHT, 12, CYAN));
+            View divider = new View(this);
+            divider.setBackgroundColor(BLUE);
+            root.addView(divider, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
 
-            TextView cacheStatus = createText(
-                    "P AI cache: " + formatStorage(
-                            getDirectorySize(getCacheDir())
-                                    + getDirectorySize(getExternalCacheDir())),
-                    12, WHITE, true
-            );
-            maintenanceRow.addView(cacheStatus, new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1
-            ));
+            LinearLayout body = new LinearLayout(this);
+            body.setOrientation(LinearLayout.VERTICAL);
+            body.setPadding(dp(15), dp(14), dp(15), dp(14));
+            root.addView(body, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
-            TextView clearCache = createText("CLEAR", 11, CYAN, true);
-            clearCache.setGravity(Gravity.CENTER);
-            clearCache.setPadding(dp(12), dp(8), dp(12), dp(8));
-            clearCache.setBackground(roundedBackground(PANEL, 10, CYAN));
-            clearCache.setClickable(true);
-            clearCache.setFocusable(true);
-            clearCache.setOnClickListener(v -> {
-                AlertDialog confirm = new AlertDialog.Builder(this)
-                        .setTitle("Clear P AI cache?")
-                        .setMessage("This removes temporary cache files only. Your account, settings and saved conversations are preserved.")
-                        .setPositiveButton("Clear cache", (dialog, which) -> {
-                            clearOwnApplicationCache();
-                            cacheStatus.setText("P AI cache: " + formatStorage(
-                                    getDirectorySize(getCacheDir())
-                                            + getDirectorySize(getExternalCacheDir())));
-                        })
-                        .setNegativeButton("Cancel", null)
-                        .create();
-                confirm.show();
-                PAITheme.styleDialog(confirm, false);
-            });
-            maintenanceRow.addView(clearCache);
-            LinearLayout.LayoutParams maintenanceParams = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            );
-            maintenanceParams.bottomMargin = dp(10);
-            panel.addView(maintenanceRow, maintenanceParams);
+            TextView count = createText("", 12, MUTED, false);
+            body.addView(count);
 
             android.widget.EditText search = new android.widget.EditText(this);
             search.setSingleLine(true);
             search.setTextSize(14);
             search.setTextColor(WHITE);
             search.setHintTextColor(MUTED);
-            search.setHint("Search installed applications");
-            search.setPadding(dp(12), dp(8), dp(12), dp(8));
+            search.setHint("Search app name or package");
+            search.setPadding(dp(13), dp(8), dp(13), dp(8));
             search.setBackground(roundedBackground(PANEL_LIGHT, 12, CYAN));
-            panel.addView(search, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
-            ));
+            LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+            searchParams.topMargin = dp(12);
+            body.addView(search, searchParams);
 
-            android.widget.ListView list = new android.widget.ListView(this);
-            list.setAdapter(adapter);
-            list.setDividerHeight(dp(1));
-            list.setDivider(new android.graphics.drawable.ColorDrawable(
-                    Color.argb(70, 120, 210, 255)));
-            panel.addView(list, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(390)
-            ));
+            LinearLayout filters = new LinearLayout(this);
+            filters.setOrientation(LinearLayout.HORIZONTAL);
+            filters.setGravity(Gravity.CENTER);
+            filters.setPadding(0, dp(10), 0, dp(10));
+            body.addView(filters);
 
-            for (android.content.pm.ResolveInfo app : apps) {
-                adapter.add(app.loadLabel(getPackageManager()).toString());
+            ScrollView scroll = new ScrollView(this);
+            scroll.setFillViewport(false);
+            scroll.setVerticalScrollBarEnabled(false);
+            LinearLayout appList = new LinearLayout(this);
+            appList.setOrientation(LinearLayout.VERTICAL);
+            scroll.addView(appList);
+            body.addView(scroll, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+            final String[] category = {"ALL"};
+            final String[] query = {""};
+
+            Runnable renderApps = () -> {
+                appList.removeAllViews();
+                int shown = 0;
+                for (android.content.pm.ApplicationInfo app : installedApps) {
+                    boolean systemApp = (app.flags
+                            & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+                            || (app.flags
+                            & android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0;
+                    if ("SYSTEM".equals(category[0]) && !systemApp) continue;
+                    if ("USER".equals(category[0]) && systemApp) continue;
+
+                    String appName;
+                    try {
+                        appName = app.loadLabel(packageManager).toString();
+                    } catch (Exception ignored) {
+                        appName = app.packageName;
+                    }
+                    String lowerQuery = query[0].toLowerCase(java.util.Locale.ROOT);
+                    if (!appName.toLowerCase(java.util.Locale.ROOT).contains(lowerQuery)
+                            && !app.packageName.toLowerCase(java.util.Locale.ROOT)
+                            .contains(lowerQuery)) continue;
+
+                    shown++;
+                    LinearLayout row = new LinearLayout(this);
+                    row.setOrientation(LinearLayout.HORIZONTAL);
+                    row.setGravity(Gravity.CENTER_VERTICAL);
+                    row.setPadding(dp(11), dp(10), dp(11), dp(10));
+                    row.setBackground(roundedBackground(PANEL, 12, PANEL_LIGHT));
+                    LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    rowParams.bottomMargin = dp(8);
+                    appList.addView(row, rowParams);
+
+                    ImageView icon = new ImageView(this);
+                    icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    try {
+                        icon.setImageDrawable(app.loadIcon(packageManager));
+                    } catch (Exception ignored) {
+                        icon.setImageResource(android.R.drawable.sym_def_app_icon);
+                    }
+                    row.addView(icon, new LinearLayout.LayoutParams(dp(46), dp(46)));
+
+                    LinearLayout labels = new LinearLayout(this);
+                    labels.setOrientation(LinearLayout.VERTICAL);
+                    labels.setPadding(dp(11), 0, dp(7), 0);
+                    TextView name = createText(appName, 14, WHITE, true);
+                    TextView type = createText(
+                            (systemApp ? "SYSTEM APP" : "USER APP") + "  •  "
+                                    + app.packageName, 9, MUTED, false);
+                    type.setMaxLines(2);
+                    type.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    labels.addView(name);
+                    labels.addView(type);
+                    row.addView(labels, new LinearLayout.LayoutParams(
+                            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                    TextView arrow = createText("›", 25, CYAN, true);
+                    row.addView(arrow);
+
+                    final String selectedName = appName;
+                    final String selectedPackage = app.packageName;
+                    row.setOnClickListener(v ->
+                            showInAppApplicationActions(selectedName, selectedPackage));
+                }
+                count.setText(shown + " applications shown  •  "
+                        + installedApps.size() + " detected");
+                if (shown == 0) {
+                    TextView empty = createText("No applications match this search.",
+                            13, MUTED, false);
+                    empty.setGravity(Gravity.CENTER);
+                    empty.setPadding(0, dp(35), 0, dp(35));
+                    appList.addView(empty);
+                }
+            };
+
+            String[] filterNames = {"ALL", "USER", "SYSTEM"};
+            for (String filter : filterNames) {
+                TextView chip = createText(filter, 10, WHITE, true);
+                chip.setGravity(Gravity.CENTER);
+                chip.setPadding(dp(12), dp(9), dp(12), dp(9));
+                chip.setBackground(roundedBackground(PANEL_LIGHT, 18, CYAN));
+                LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+                chipParams.setMargins(dp(3), 0, dp(3), 0);
+                filters.addView(chip, chipParams);
+                chip.setOnClickListener(v -> {
+                    category[0] = filter;
+                    for (int i = 0; i < filters.getChildCount(); i++) {
+                        TextView item = (TextView) filters.getChildAt(i);
+                        String label = item.getText().toString();
+                        item.setTextColor(label.equals(filter) ? CYAN : WHITE);
+                    }
+                    renderApps.run();
+                });
             }
 
-            final AlertDialog[] appDialog = new AlertDialog[1];
-            list.setOnItemClickListener((parent, view, position, id) -> {
-                if (position >= 0 && position < filteredApps.size()) {
-                    android.content.pm.ResolveInfo selected = filteredApps.get(position);
-                    String appName = selected.loadLabel(getPackageManager()).toString();
-                    showAppManagementActions(appName, selected.activityInfo.packageName);
-                }
-            });
-
             search.addTextChangedListener(new android.text.TextWatcher() {
-                @Override
-                public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
-
-                @Override
-                public void onTextChanged(CharSequence text, int start, int before, int count) {
-                    String query = text.toString().trim().toLowerCase(java.util.Locale.ROOT);
-                    filteredApps.clear();
-                    adapter.clear();
-
-                    for (android.content.pm.ResolveInfo app : apps) {
-                        String label = app.loadLabel(getPackageManager()).toString();
-                        String packageName = app.activityInfo.packageName;
-                        if (label.toLowerCase(java.util.Locale.ROOT).contains(query)
-                                || packageName.toLowerCase(java.util.Locale.ROOT).contains(query)) {
-                            filteredApps.add(app);
-                            adapter.add(label);
-                        }
-                    }
-                    adapter.notifyDataSetChanged();
-                    summary.setText(filteredApps.size() + " of " + apps.size()
-                            + " applications shown");
+                @Override public void beforeTextChanged(CharSequence s, int st, int c, int a) { }
+                @Override public void onTextChanged(CharSequence s, int st, int before, int count) {
+                    query[0] = s.toString().trim();
+                    renderApps.run();
                 }
-
-                @Override
-                public void afterTextChanged(android.text.Editable text) { }
+                @Override public void afterTextChanged(android.text.Editable s) { }
             });
 
-            appDialog[0] = new AlertDialog.Builder(this)
-                    .setTitle("P AI APP MANAGER")
-                    .setView(panel)
-                    .setNegativeButton("Close", null)
-                    .create();
-            appDialog[0].show();
-            PAITheme.styleDialog(appDialog[0], false);
+            TextView note = createText(
+                    "App icons and labels are read from Android. App details stay inside P AI. "
+                            + "Android may restrict access to certain protected system packages.",
+                    10, MUTED, false);
+            note.setPadding(dp(2), dp(10), dp(2), 0);
+            body.addView(note);
 
-        } catch (Exception e) {
+            setContentView(root);
+            renderApps.run();
+        } catch (Exception error) {
+            Log.e("PAI_APP_MANAGER", "Unable to load installed applications", error);
             showMessage("P AI could not load the installed applications.");
+        }
+    }
+
+    private void showInAppApplicationActions(String appName, String packageName) {
+        String[] actions = {"OPEN APPLICATION", "VIEW DETAILS", "CLOSE"};
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(appName)
+                .setItems(actions, (d, which) -> {
+                    if (which == 0) {
+                        Intent launch = getPackageManager().getLaunchIntentForPackage(packageName);
+                        if (launch == null) {
+                            showMessage("This application has no launchable screen.");
+                        } else {
+                            try {
+                                startActivity(launch);
+                            } catch (Exception error) {
+                                showMessage("This application could not be opened.");
+                            }
+                        }
+                    } else if (which == 1) {
+                        showInAppApplicationDetails(appName, packageName);
+                    }
+                })
+                .setNegativeButton("Back", null)
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, false);
+    }
+
+    private void showInAppApplicationDetails(String appName, String packageName) {
+        try {
+            android.content.pm.PackageInfo info =
+                    getPackageManager().getPackageInfo(packageName, 0);
+            long versionCode = Build.VERSION.SDK_INT >= 28
+                    ? info.getLongVersionCode() : info.versionCode;
+            long apkBytes = 0L;
+            if (info.applicationInfo != null && info.applicationInfo.sourceDir != null) {
+                java.io.File apk = new java.io.File(info.applicationInfo.sourceDir);
+                if (apk.exists()) apkBytes = apk.length();
+            }
+            boolean systemApp = info.applicationInfo != null
+                    && ((info.applicationInfo.flags
+                    & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+                    || (info.applicationInfo.flags
+                    & android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0);
+            String details = "Application: " + appName
+                    + "\\nPackage: " + packageName
+                    + "\\nType: " + (systemApp ? "Preinstalled / system" : "User-installed")
+                    + "\\nVersion: " + (info.versionName == null ? "Not provided" : info.versionName)
+                    + "\\nVersion code: " + versionCode
+                    + "\\nAPK file size: " + formatStorage(apkBytes)
+                    + "\\nInstalled: " + android.text.format.DateFormat.format(
+                    "dd MMM yyyy, HH:mm", info.firstInstallTime)
+                    + "\\nLast updated: " + android.text.format.DateFormat.format(
+                    "dd MMM yyyy, HH:mm", info.lastUpdateTime)
+                    + "\\n\\nStorage note: APK size is shown separately. Android does not grant "
+                    + "ordinary apps unrestricted access to another app's private data/cache size.";
+            AlertDialog detailsDialog = new AlertDialog.Builder(this)
+                    .setTitle("APPLICATION DETAILS")
+                    .setMessage(details)
+                    .setPositiveButton("Close", null)
+                    .create();
+            detailsDialog.show();
+            PAITheme.styleDialog(detailsDialog, false);
+        } catch (Exception error) {
+            showMessage("Application details could not be read.");
         }
     }
 
