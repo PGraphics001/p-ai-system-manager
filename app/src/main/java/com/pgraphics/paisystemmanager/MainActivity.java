@@ -4369,10 +4369,22 @@ public class MainActivity extends FragmentActivity {
             android.util.Log.w("PAI_DEVICE_SCAN",
                     "Could not persist folder access; using the temporary permission.", exception);
         }
-        showMessage("P AI is reading the selected folder. Please wait.");
+        showAntivirusScanningDialog();
         new Thread(() -> {
-            DeviceFileScanResult result = scanSelectedDeviceFolder(treeUri);
-            runOnUiThread(() -> showDeviceFileScanReport(result));
+            DeviceFileScanResult result;
+            try {
+                result = scanSelectedDeviceFolder(treeUri);
+            } catch (Exception scanError) {
+                android.util.Log.e("PAI_DEVICE_SCAN", "Selected-folder antivirus scan failed.",
+                        scanError);
+                result = new DeviceFileScanResult();
+                result.inaccessibleFolders++;
+            }
+            DeviceFileScanResult completed = result;
+            runOnUiThread(() -> {
+                dismissAntivirusScanningDialog();
+                showDeviceFileScanReport(completed);
+            });
         }, "PAI-Device-File-Scan").start();
     }
 
