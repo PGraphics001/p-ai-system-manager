@@ -1935,43 +1935,114 @@ public class MainActivity extends FragmentActivity {
         long ownCache = getDirectorySize(getCacheDir());
         if (getExternalCacheDir() != null) ownCache += getDirectorySize(getExternalCacheDir());
 
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(18), dp(16), dp(18), dp(16));
-        panel.setBackground(roundedBackground(PANEL, 18, CYAN));
-        TextView icon = createText("🧹", 54, CYAN, true);
-        icon.setGravity(Gravity.CENTER);
-        panel.addView(icon, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(76)));
-        TextView headline = createText("DEVICE-WIDE JUNK SCAN", 15, WHITE, true);
-        headline.setGravity(Gravity.CENTER);
-        panel.addView(headline);
-        TextView description = createText(
-                "Choose a shared-storage folder such as Downloads or Documents. P AI will inspect it for clearly temporary files, show you every proposed item, and wait for your approval before deleting anything.",
-                12, MUTED, false);
-        description.setGravity(Gravity.CENTER);
-        description.setLineSpacing(dp(3), 1f);
-        LinearLayout.LayoutParams descParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        descParams.topMargin = dp(8);
-        panel.addView(description, descParams);
-        TextView cache = createText("P AI's own temporary cache: " + formatStorage(ownCache),
-                11, CYAN, true);
-        cache.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams cacheParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cacheParams.topMargin = dp(12);
-        panel.addView(cache, cacheParams);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(22), dp(24), dp(22), dp(20));
+        page.setBackgroundColor(Color.rgb(5, 16, 39));
 
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("P AI JUNK CLEANER")
-                .setView(panel)
-                .setPositiveButton("SCAN DEVICE FOLDER", (d, w) -> openJunkCleanerPicker())
-                .setNeutralButton("ANDROID STORAGE", (d, w) -> openAndroidStorageSettings())
-                .setNegativeButton("CLOSE", null)
-                .create();
+        TextView logo = createText("P AI", 34, WHITE, true);
+        logo.setGravity(Gravity.CENTER);
+        page.addView(logo, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(58)));
+
+        TextView title = createText("JUNK CLEANER", 21, CYAN, true);
+        title.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        titleParams.topMargin = dp(6);
+        page.addView(title, titleParams);
+
+        TextView subtitle = createText(
+                "Find clearly temporary files in storage you choose. Review every item before anything is deleted.",
+                13, MUTED, false);
+        subtitle.setGravity(Gravity.CENTER);
+        subtitle.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        subtitleParams.topMargin = dp(10);
+        page.addView(subtitle, subtitleParams);
+
+        LinearLayout cacheCard = new LinearLayout(this);
+        cacheCard.setOrientation(LinearLayout.VERTICAL);
+        cacheCard.setPadding(dp(16), dp(16), dp(16), dp(16));
+        cacheCard.setBackground(roundedBackground(PANEL, 18, CYAN));
+        LinearLayout.LayoutParams cacheCardParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cacheCardParams.topMargin = dp(24);
+        page.addView(cacheCard, cacheCardParams);
+
+        cacheCard.addView(createText("P AI APP CACHE", 12, MUTED, true));
+        TextView cacheValue = createText(formatStorage(ownCache), 25, WHITE, true);
+        LinearLayout.LayoutParams cacheValueParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cacheValueParams.topMargin = dp(5);
+        cacheCard.addView(cacheValue, cacheValueParams);
+        cacheCard.addView(createText(
+                "Cache belonging to P AI only. Other apps' private caches are protected by Android.",
+                11, MUTED, false));
+
+        TextView scanInfo = createText(
+                "Choose a shared-storage folder to scan. P AI will never delete files during the scan.",
+                13, WHITE, false);
+        scanInfo.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams infoParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        infoParams.topMargin = dp(22);
+        page.addView(scanInfo, infoParams);
+
+        android.widget.Button scanButton = new android.widget.Button(this);
+        scanButton.setText("START SMART SCAN");
+        scanButton.setTextColor(Color.WHITE);
+        scanButton.setAllCaps(false);
+        scanButton.setBackground(roundedBackground(Color.rgb(0, 105, 235), 28, CYAN));
+        LinearLayout.LayoutParams scanParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(56));
+        scanParams.topMargin = dp(20);
+        page.addView(scanButton, scanParams);
+
+        android.widget.Button storageButton = new android.widget.Button(this);
+        storageButton.setText("OPEN ANDROID STORAGE");
+        storageButton.setAllCaps(false);
+        storageButton.setTextColor(CYAN);
+        storageButton.setBackground(roundedBackground(PANEL, 28, CYAN));
+        LinearLayout.LayoutParams storageParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
+        storageParams.topMargin = dp(12);
+        page.addView(storageButton, storageParams);
+
+        android.widget.Button closeButton = new android.widget.Button(this);
+        closeButton.setText("CLOSE");
+        closeButton.setAllCaps(false);
+        closeButton.setTextColor(MUTED);
+        closeButton.setBackgroundColor(Color.TRANSPARENT);
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+        closeParams.topMargin = dp(8);
+        page.addView(closeButton, closeParams);
+
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(page).create();
+        dialog.setOnShowListener(ignored -> {
+            if (dialog.getWindow() != null) {
+                dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+                dialog.getWindow().setLayout(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT);
+            }
+        });
+        scanButton.setOnClickListener(view -> {
+            dialog.dismiss();
+            openJunkCleanerPicker();
+        });
+        storageButton.setOnClickListener(view -> openAndroidStorageSettings());
+        closeButton.setOnClickListener(view -> dialog.dismiss());
         dialog.show();
         PAITheme.styleDialog(dialog, false);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            dialog.getWindow().setLayout(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT);
+        }
     }
 
     private void openJunkCleanerPicker() {
@@ -1989,6 +2060,10 @@ public class MainActivity extends FragmentActivity {
 
     private void startJunkScan(Intent data) {
         Uri treeUri = data.getData();
+        if (treeUri == null) {
+            showMessage("No folder was selected. Please choose a folder and try again.");
+            return;
+        }
         int flags = data.getFlags()
                 & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         try {
@@ -1996,36 +2071,67 @@ public class MainActivity extends FragmentActivity {
         } catch (Exception exception) {
             Log.w("PAI_JUNK_CLEANER", "Using temporary folder permission.", exception);
         }
+
         LinearLayout scanPanel = new LinearLayout(this);
         scanPanel.setOrientation(LinearLayout.VERTICAL);
         scanPanel.setGravity(Gravity.CENTER_HORIZONTAL);
-        scanPanel.setPadding(dp(18), dp(16), dp(18), dp(16));
-        scanPanel.setBackground(roundedBackground(PANEL, 16, CYAN));
-        TextView broom = createText("🧹", 56, CYAN, true);
+        scanPanel.setPadding(dp(24), dp(28), dp(24), dp(28));
+        scanPanel.setBackgroundColor(Color.rgb(5, 16, 39));
+
+        TextView logo = createText("P AI", 32, WHITE, true);
+        logo.setGravity(Gravity.CENTER);
+        scanPanel.addView(logo, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(58)));
+        TextView broom = createText("🧹", 66, CYAN, true);
         broom.setGravity(Gravity.CENTER);
-        scanPanel.addView(broom, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(82)));
+        LinearLayout.LayoutParams broomParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(132));
+        broomParams.topMargin = dp(28);
+        scanPanel.addView(broom, broomParams);
+
+        TextView heading = createText("SCANNING YOUR SELECTED FOLDER", 17, WHITE, true);
+        heading.setGravity(Gravity.CENTER);
+        scanPanel.addView(heading);
         TextView scanText = createText(
-                "Checking the folder you selected…\\nNo files are deleted during scanning.",
-                12, WHITE, false);
+                "Checking files for known temporary-file patterns. Your files are safe during this scan.",
+                12, MUTED, false);
         scanText.setGravity(Gravity.CENTER);
-        scanPanel.addView(scanText);
+        scanText.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams scanTextParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        scanTextParams.topMargin = dp(10);
+        scanPanel.addView(scanText, scanTextParams);
+
         ProgressBar scanProgress = new ProgressBar(this);
         scanProgress.setIndeterminate(true);
         LinearLayout.LayoutParams scanProgressParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        scanProgressParams.topMargin = dp(12);
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(6));
+        scanProgressParams.topMargin = dp(26);
         scanPanel.addView(scanProgress, scanProgressParams);
+        TextView progressLabel = createText(
+                "Scanning… Progress will complete when the folder inspection finishes.",
+                11, CYAN, true);
+        progressLabel.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams progressLabelParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        progressLabelParams.topMargin = dp(12);
+        scanPanel.addView(progressLabel, progressLabelParams);
+
         AlertDialog scanning = new AlertDialog.Builder(this)
-                .setTitle("P AI JUNK SCAN")
                 .setView(scanPanel)
                 .setCancelable(false)
                 .create();
         scanning.show();
         PAITheme.styleDialog(scanning, false);
+        if (scanning.getWindow() != null) {
+            scanning.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            scanning.getWindow().setLayout(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT);
+        }
         ObjectAnimator broomAnimator = ObjectAnimator.ofFloat(
-                broom, View.ROTATION, -24f, 24f, -24f);
-        broomAnimator.setDuration(520L);
+                broom, View.ROTATION, -18f, 18f, -18f);
+        broomAnimator.setDuration(650L);
         broomAnimator.setRepeatCount(ValueAnimator.INFINITE);
         broomAnimator.start();
         scanning.setOnDismissListener(ignored -> broomAnimator.cancel());
@@ -2033,6 +2139,10 @@ public class MainActivity extends FragmentActivity {
             JunkScanResult result = scanJunkFolder(treeUri);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
+                scanProgress.setIndeterminate(false);
+                scanProgress.setMax(100);
+                scanProgress.setProgress(100);
+                progressLabel.setText("100% — Folder inspection complete");
                 scanning.dismiss();
                 showJunkScanReview(result);
             });
@@ -2204,6 +2314,58 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void deleteApprovedJunk(JunkScanResult result, boolean[] checked) {
+        LinearLayout cleaningPanel = new LinearLayout(this);
+        cleaningPanel.setOrientation(LinearLayout.VERTICAL);
+        cleaningPanel.setGravity(Gravity.CENTER_HORIZONTAL);
+        cleaningPanel.setPadding(dp(24), dp(28), dp(24), dp(28));
+        cleaningPanel.setBackgroundColor(Color.rgb(5, 16, 39));
+        TextView logo = createText("P AI", 30, WHITE, true);
+        logo.setGravity(Gravity.CENTER);
+        cleaningPanel.addView(logo, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(54)));
+        TextView cleaningIcon = createText("🧹", 66, CYAN, true);
+        cleaningIcon.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(130));
+        iconParams.topMargin = dp(24);
+        cleaningPanel.addView(cleaningIcon, iconParams);
+        TextView status = createText("CLEANING SELECTED TEMPORARY FILES", 16, WHITE, true);
+        status.setGravity(Gravity.CENTER);
+        cleaningPanel.addView(status);
+        ProgressBar progress = new ProgressBar(this);
+        progress.setIndeterminate(true);
+        LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(6));
+        progressParams.topMargin = dp(22);
+        cleaningPanel.addView(progress, progressParams);
+        TextView detail = createText(
+                "P AI is processing only the files you approved. Please wait.",
+                12, MUTED, false);
+        detail.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        detailParams.topMargin = dp(12);
+        cleaningPanel.addView(detail, detailParams);
+
+        AlertDialog cleaning = new AlertDialog.Builder(this)
+                .setView(cleaningPanel)
+                .setCancelable(false)
+                .create();
+        cleaning.show();
+        PAITheme.styleDialog(cleaning, false);
+        if (cleaning.getWindow() != null) {
+            cleaning.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            cleaning.getWindow().setLayout(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT);
+        }
+        ObjectAnimator cleaningAnimator = ObjectAnimator.ofFloat(
+                cleaningIcon, View.ROTATION, 0f, 360f);
+        cleaningAnimator.setDuration(900L);
+        cleaningAnimator.setRepeatCount(ValueAnimator.INFINITE);
+        cleaningAnimator.start();
+        cleaning.setOnDismissListener(ignored -> cleaningAnimator.cancel());
+
         new Thread(() -> {
             int deleted = 0;
             int failed = 0;
@@ -2220,7 +2382,8 @@ public class MainActivity extends FragmentActivity {
                     }
                 } catch (Exception exception) {
                     failed++;
-                    Log.w("PAI_JUNK_CLEANER", "A user-approved temporary file could not be deleted.", exception);
+                    Log.w("PAI_JUNK_CLEANER",
+                            "A user-approved temporary file could not be deleted.", exception);
                 }
             }
             final int removed = deleted;
@@ -2228,17 +2391,61 @@ public class MainActivity extends FragmentActivity {
             final long bytes = freed;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                new AlertDialog.Builder(this)
-                        .setTitle("CLEANUP REPORT")
-                        .setMessage("Files successfully deleted: " + removed
-                                + "\\nFiles not deleted: " + errors
-                                + "\\nReported space recovered: " + formatStorage(bytes)
-                                + "\\n\\nOnly the selected folder was cleaned. Android may take time to refresh free-space figures.")
-                        .setPositiveButton("DONE", null)
-                        .setNeutralButton("SCAN AGAIN", (d, w) -> openJunkCleanerPicker())
-                        .show();
+                cleaning.dismiss();
+                showJunkCleanupCompletion(removed, errors, bytes);
             });
         }, "PAI-Approved-Junk-Deletion").start();
+    }
+
+    private void showJunkCleanupCompletion(int removed, int errors, long bytes) {
+        LinearLayout resultPanel = new LinearLayout(this);
+        resultPanel.setOrientation(LinearLayout.VERTICAL);
+        resultPanel.setGravity(Gravity.CENTER_HORIZONTAL);
+        resultPanel.setPadding(dp(24), dp(28), dp(24), dp(28));
+        resultPanel.setBackgroundColor(Color.rgb(5, 16, 39));
+
+        TextView logo = createText("P AI", 30, WHITE, true);
+        logo.setGravity(Gravity.CENTER);
+        resultPanel.addView(logo, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(54)));
+        TextView mark = createText(errors == 0 && removed > 0 ? "✓" : "!", 76,
+                errors == 0 && removed > 0 ? Color.rgb(35, 220, 125) : CYAN, true);
+        mark.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams markParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(150));
+        markParams.topMargin = dp(22);
+        resultPanel.addView(mark, markParams);
+        TextView heading = createText(
+                errors == 0 && removed > 0 ? "CLEANUP COMPLETED" : "CLEANUP REPORT",
+                20, WHITE, true);
+        heading.setGravity(Gravity.CENTER);
+        resultPanel.addView(heading);
+        TextView report = createText(
+                "Files successfully deleted: " + removed
+                        + "\nFiles not deleted: " + errors
+                        + "\nReported space recovered: " + formatStorage(bytes)
+                        + "\n\nOnly the files you selected in the approved folder were processed.",
+                13, MUTED, false);
+        report.setGravity(Gravity.CENTER);
+        report.setLineSpacing(dp(4), 1f);
+        LinearLayout.LayoutParams reportParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        reportParams.topMargin = dp(16);
+        resultPanel.addView(report, reportParams);
+
+        AlertDialog resultDialog = new AlertDialog.Builder(this)
+                .setView(resultPanel)
+                .setPositiveButton("DONE", null)
+                .setNeutralButton("SCAN AGAIN", (d, w) -> openJunkCleanerPicker())
+                .create();
+        resultDialog.show();
+        PAITheme.styleDialog(resultDialog, false);
+        if (resultDialog.getWindow() != null) {
+            resultDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            resultDialog.getWindow().setLayout(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT);
+        }
     }
 
     private void showSystemBoost() {
