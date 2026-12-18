@@ -3010,17 +3010,37 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void clearOwnApplicationCache() {
-        try {
-            long before = getDirectorySize(getCacheDir());
-            deleteCacheContents(getCacheDir());
-            if (getExternalCacheDir() != null) {
-                before += getDirectorySize(getExternalCacheDir());
-                deleteCacheContents(getExternalCacheDir());
+        java.util.ArrayList<java.io.File> cacheDirectories = new java.util.ArrayList<>();
+        cacheDirectories.add(getCacheDir());
+        cacheDirectories.add(getCodeCacheDir());
+        java.io.File[] externalCacheDirectories = getExternalCacheDirs();
+        if (externalCacheDirectories != null) {
+            for (java.io.File directory : externalCacheDirectories) {
+                if (directory != null) cacheDirectories.add(directory);
             }
-            showMessage("P AI temporary cache cleared. Freed approximately "
-                    + formatStorage(before) + ".");
-        } catch (Exception e) {
-            showMessage("P AI could not clear all temporary cache files.");
+        }
+
+        long estimatedFreedBytes = 0L;
+        int failedDirectories = 0;
+        for (java.io.File directory : cacheDirectories) {
+            if (directory == null || !directory.exists()) continue;
+            try {
+                long before = getDirectorySize(directory);
+                deleteCacheContents(directory);
+                long remaining = getDirectorySize(directory);
+                estimatedFreedBytes += Math.max(0L, before - remaining);
+            } catch (Exception error) {
+                failedDirectories++;
+                Log.w("PAI_STORAGE", "Unable to clear one P AI cache directory.", error);
+            }
+        }
+
+        if (failedDirectories == 0) {
+            showMessage("P AI cache cleanup finished. Approximately "
+                    + formatStorage(estimatedFreedBytes) + " removed.");
+        } else {
+            showMessage("P AI removed approximately " + formatStorage(estimatedFreedBytes)
+                    + ". Some temporary cache files could not be removed.");
         }
     }
 
@@ -4920,6 +4940,39 @@ public class MainActivity extends FragmentActivity {
         overviewTitleParams.topMargin = dp(4);
         overviewTitleParams.bottomMargin = dp(9);
         content.addView(overviewTitle, overviewTitleParams);
+
+        LinearLayout overviewCard = new LinearLayout(this);
+        overviewCard.setOrientation(LinearLayout.VERTICAL);
+        overviewCard.setPadding(dp(14), dp(13), dp(14), dp(13));
+        overviewCard.setBackground(roundedBackground(PANEL, 13, PANEL_LIGHT));
+
+        TextView usageLabel = createText(
+                usagePercent >= 0 ? "INTERNAL STORAGE USED  •  " + usagePercent + "%"
+                        : "INTERNAL STORAGE USAGE UNAVAILABLE",
+                11, WHITE, true);
+        overviewCard.addView(usageLabel);
+
+        android.widget.ProgressBar usageBar = new android.widget.ProgressBar(
+                this, null, android.R.attr.progressBarStyleHorizontal);
+        usageBar.setMax(100);
+        usageBar.setProgress(usagePercent >= 0 ? Math.min(100, Math.max(0, usagePercent)) : 0);
+        usageBar.setProgressTintList(android.content.res.ColorStateList.valueOf(CYAN));
+        usageBar.setIndeterminate(false);
+        LinearLayout.LayoutParams usageBarParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(9));
+        usageBarParams.topMargin = dp(10);
+        usageBarParams.bottomMargin = dp(10);
+        overviewCard.addView(usageBar, usageBarParams);
+
+        TextView capacityLabel = createText(
+                formatStorage(used) + " used  •  " + formatStorage(available) + " available",
+                10, MUTED, false);
+        overviewCard.addView(capacityLabel);
+
+        LinearLayout.LayoutParams overviewCardParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        overviewCardParams.bottomMargin = dp(12);
+        content.addView(overviewCard, overviewCardParams);
 
         TextView actionsTitle = createText("CLEANUP & FILE TOOLS", 13, CYAN, true);
         LinearLayout.LayoutParams actionsTitleParams = new LinearLayout.LayoutParams(
