@@ -2449,27 +2449,177 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void showSystemBoost() {
-        showAnimatedMaintenanceTool(
-                "P AI SYSTEM BOOST", "🚀",
-                "Run a safe performance check and request cleanup of unused memory in P AI's own process. Android controls memory and background apps for the rest of the device.",
-                "BOOST NOW", false, () -> {
-                    Runtime.getRuntime().gc();
-                    ActivityManager manager =
-                            (ActivityManager) getSystemService(ACTIVITY_SERVICE);
-                    if (manager == null) {
-                        return "BOOST CHECK COMPLETE\nAndroid did not provide memory readings.";
-                    }
-                    ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
-                    manager.getMemoryInfo(memory);
-                    long used = Math.max(0L, memory.totalMem - memory.availMem);
-                    int usage = memory.totalMem > 0
-                            ? (int) (used * 100L / memory.totalMem) : -1;
-                    return "BOOST SEQUENCE COMPLETE\nAndroid-reported available RAM: "
-                            + formatStorage(memory.availMem)
-                            + "\nRAM use: " + (usage >= 0 ? usage + "%" : "Unavailable")
-                            + "\nLow-memory warning: " + (memory.lowMemory ? "Active" : "Not active")
-                            + "\nP AI requested cleanup of unused objects in its own process. Android does not allow P AI to force-stop other apps or guarantee a device-wide speed increase.";
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(18), dp(18), dp(18), dp(18));
+        page.setBackgroundColor(Color.rgb(5, 16, 39));
+
+        TextView brand = createText("P AI", 30, WHITE, true);
+        brand.setGravity(Gravity.CENTER);
+        page.addView(brand, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
+
+        TextView heading = createText("PERFORMANCE BOOSTER", 20, CYAN, true);
+        heading.setGravity(Gravity.CENTER);
+        page.addView(heading);
+
+        TextView intro = createText(
+                "Live device diagnostics and safe P AI maintenance. Android protects other apps from being force-stopped by ordinary apps.",
+                12, MUTED, false);
+        intro.setGravity(Gravity.CENTER);
+        intro.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams introParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        introParams.topMargin = dp(8);
+        page.addView(intro, introParams);
+
+        LinearLayout metrics = new LinearLayout(this);
+        metrics.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams metricsParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        metricsParams.topMargin = dp(18);
+        page.addView(metrics, metricsParams);
+
+        TextView ramCard = createText("RAM\nReading device memory…", 15, WHITE, true);
+        ramCard.setPadding(dp(14), dp(14), dp(14), dp(14));
+        ramCard.setBackground(roundedBackground(PANEL, 14, CYAN));
+        metrics.addView(ramCard, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView storageCard = createText("INTERNAL STORAGE\nReading storage…", 15, WHITE, true);
+        storageCard.setPadding(dp(14), dp(14), dp(14), dp(14));
+        storageCard.setBackground(roundedBackground(PANEL, 14, PAITheme.ELECTRIC_BLUE));
+        LinearLayout.LayoutParams storageParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        storageParams.topMargin = dp(10);
+        metrics.addView(storageCard, storageParams);
+
+        TextView processCard = createText("P AI APP MEMORY\nReading app memory…", 15, WHITE, true);
+        processCard.setPadding(dp(14), dp(14), dp(14), dp(14));
+        processCard.setBackground(roundedBackground(PANEL, 14, CYAN));
+        LinearLayout.LayoutParams processParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        processParams.topMargin = dp(10);
+        metrics.addView(processCard, processParams);
+
+        TextView result = createText(
+                "STATUS — Diagnostics have not been run yet. Refresh readings before maintenance.",
+                12, MUTED, false);
+        result.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams resultParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        resultParams.topMargin = dp(16);
+        page.addView(result, resultParams);
+
+        TextView notice = createText(
+                "IMPORTANT: P AI can request garbage collection for its own process only. It cannot safely clear other apps’ private caches, force-stop other apps, or promise a device-wide speed increase.",
+                11, MUTED, false);
+        notice.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams noticeParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        noticeParams.topMargin = dp(12);
+        page.addView(notice, noticeParams);
+
+        android.widget.Button refresh = new android.widget.Button(this);
+        refresh.setText("REFRESH DEVICE READINGS");
+        LinearLayout.LayoutParams refreshParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(50));
+        refreshParams.topMargin = dp(18);
+        page.addView(refresh, refreshParams);
+
+        android.widget.Button optimise = new android.widget.Button(this);
+        optimise.setText("RUN SAFE P AI MAINTENANCE");
+        LinearLayout.LayoutParams optimiseParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(50));
+        optimiseParams.topMargin = dp(8);
+        page.addView(optimise, optimiseParams);
+
+        Runnable updateReadings = () -> {
+            try {
+                ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+                if (manager == null) throw new IllegalStateException("Memory service unavailable");
+                ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+                manager.getMemoryInfo(memory);
+                long used = Math.max(0L, memory.totalMem - memory.availMem);
+                int percent = memory.totalMem > 0
+                        ? (int) (used * 100L / memory.totalMem) : -1;
+                ramCard.setText("DEVICE RAM\nTotal: " + formatStorage(memory.totalMem)
+                        + "\nIn use: " + formatStorage(used)
+                        + "\nAvailable: " + formatStorage(memory.availMem)
+                        + "\nUsage: " + (percent >= 0 ? percent + "%" : "Unavailable")
+                        + "\nAndroid low-memory signal: "
+                        + (memory.lowMemory ? "Active" : "Not active"));
+
+                StatFs storage = new StatFs(Environment.getDataDirectory().getPath());
+                long total = storage.getTotalBytes();
+                long available = storage.getAvailableBytes();
+                long occupied = Math.max(0L, total - available);
+                int storagePercent = total > 0 ? (int) (occupied * 100L / total) : -1;
+                storageCard.setText("INTERNAL STORAGE\nTotal: " + formatStorage(total)
+                        + "\nUsed: " + formatStorage(occupied)
+                        + "\nAvailable: " + formatStorage(available)
+                        + "\nUsage: " + (storagePercent >= 0
+                        ? storagePercent + "%" : "Unavailable"));
+
+                Runtime runtime = Runtime.getRuntime();
+                long appUsed = Math.max(0L, runtime.totalMemory() - runtime.freeMemory());
+                long appAllocated = runtime.totalMemory();
+                processCard.setText("P AI APP MEMORY\nCurrently used by P AI: "
+                        + formatStorage(appUsed) + "\nHeap allocated to P AI: "
+                        + formatStorage(appAllocated)
+                        + "\nMaximum heap: " + formatStorage(runtime.maxMemory()));
+                result.setText("STATUS — Live Android readings refreshed successfully. "
+                        + (memory.lowMemory ? "Android reports low-memory pressure."
+                        : "Android does not currently report low-memory pressure."));
+            } catch (Exception exception) {
+                android.util.Log.e("PAI_BOOST", "Unable to refresh device readings", exception);
+                result.setText("STATUS — Some device readings are unavailable. No optimisation was claimed.");
+            }
+        };
+        refresh.setOnClickListener(v -> updateReadings.run());
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setView(page)
+                .setNegativeButton("CLOSE", null)
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, false);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            dialog.getWindow().setLayout(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT);
+        }
+
+        updateReadings.run();
+        optimise.setOnClickListener(v -> {
+            optimise.setEnabled(false);
+            refresh.setEnabled(false);
+            result.setText("WORKING — P AI is requesting cleanup of unused objects in its own process…");
+            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            new Thread(() -> {
+                Runtime runtime = Runtime.getRuntime();
+                long before = Math.max(0L, runtime.totalMemory() - runtime.freeMemory());
+                System.gc();
+                long after = Math.max(0L, runtime.totalMemory() - runtime.freeMemory());
+                long observedDifference = before - after;
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed() || !dialog.isShowing()) return;
+                    updateReadings.run();
+                    String difference = observedDifference > 0
+                            ? formatStorage(observedDifference) + " less P AI heap in use after the request"
+                            : observedDifference < 0
+                            ? formatStorage(-observedDifference) + " more P AI heap in use after the request"
+                            : "No measurable reduction in P AI heap use";
+                    result.setText("MAINTENANCE COMPLETE\n" + difference
+                            + ".\n\nThis measurement applies to P AI's own process only. "
+                            + "No other apps were stopped and no device-wide speed increase is claimed.");
+                    optimise.setText("MAINTENANCE COMPLETED");
+                    optimise.setEnabled(true);
+                    refresh.setEnabled(true);
                 });
+            }, "PAI-Safe-Performance-Maintenance").start();
+        });
     }
 
     private void showCpuCooler() {
