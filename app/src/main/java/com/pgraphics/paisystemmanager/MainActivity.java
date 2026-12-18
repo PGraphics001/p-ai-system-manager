@@ -1776,9 +1776,19 @@ public class MainActivity extends FragmentActivity {
             long versionCode = Build.VERSION.SDK_INT >= 28
                     ? info.getLongVersionCode() : info.versionCode;
             long apkBytes = 0L;
-            if (info.applicationInfo != null && info.applicationInfo.sourceDir != null) {
-                java.io.File apk = new java.io.File(info.applicationInfo.sourceDir);
-                if (apk.exists()) apkBytes = apk.length();
+            if (info.applicationInfo != null) {
+                if (info.applicationInfo.sourceDir != null) {
+                    java.io.File baseApk = new java.io.File(info.applicationInfo.sourceDir);
+                    if (baseApk.isFile()) apkBytes += baseApk.length();
+                }
+                String[] splitDirs = info.applicationInfo.splitSourceDirs;
+                if (splitDirs != null) {
+                    for (String splitPath : splitDirs) {
+                        if (splitPath == null) continue;
+                        java.io.File splitApk = new java.io.File(splitPath);
+                        if (splitApk.isFile()) apkBytes += splitApk.length();
+                    }
+                }
             }
             boolean systemApp = info.applicationInfo != null
                     && ((info.applicationInfo.flags
@@ -1790,13 +1800,14 @@ public class MainActivity extends FragmentActivity {
                     + "\\nType: " + (systemApp ? "Preinstalled / system" : "User-installed")
                     + "\\nVersion: " + (info.versionName == null ? "Not provided" : info.versionName)
                     + "\\nVersion code: " + versionCode
-                    + "\\nAPK file size: " + formatStorage(apkBytes)
+                    + "\\nInstalled APK files (base + splits): " + formatStorage(apkBytes)
                     + "\\nInstalled: " + android.text.format.DateFormat.format(
                     "dd MMM yyyy, HH:mm", info.firstInstallTime)
                     + "\\nLast updated: " + android.text.format.DateFormat.format(
                     "dd MMM yyyy, HH:mm", info.lastUpdateTime)
-                    + "\\n\\nStorage note: APK size is shown separately. Android does not grant "
-                    + "ordinary apps unrestricted access to another app's private data/cache size.";
+                    + "\\n\\nStorage note: This is the combined size of accessible installed APK "
+                    + "files only. It is not the app's full storage use or private data/cache size; "
+                    + "Android restricts access to those figures for other apps.";
             AlertDialog detailsDialog = new AlertDialog.Builder(this)
                     .setTitle("APPLICATION DETAILS")
                     .setMessage(details)
