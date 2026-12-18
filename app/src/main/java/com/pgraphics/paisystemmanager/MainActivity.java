@@ -1754,13 +1754,39 @@ public class MainActivity extends FragmentActivity {
         } catch (Exception exception) {
             Log.w("PAI_JUNK_CLEANER", "Using temporary folder permission.", exception);
         }
+        LinearLayout scanPanel = new LinearLayout(this);
+        scanPanel.setOrientation(LinearLayout.VERTICAL);
+        scanPanel.setGravity(Gravity.CENTER_HORIZONTAL);
+        scanPanel.setPadding(dp(18), dp(16), dp(18), dp(16));
+        scanPanel.setBackground(roundedBackground(PANEL, 16, CYAN));
+        TextView broom = createText("🧹", 56, CYAN, true);
+        broom.setGravity(Gravity.CENTER);
+        scanPanel.addView(broom, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(82)));
+        TextView scanText = createText(
+                "Checking the folder you selected…\\nNo files are deleted during scanning.",
+                12, WHITE, false);
+        scanText.setGravity(Gravity.CENTER);
+        scanPanel.addView(scanText);
+        ProgressBar scanProgress = new ProgressBar(this);
+        scanProgress.setIndeterminate(true);
+        LinearLayout.LayoutParams scanProgressParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        scanProgressParams.topMargin = dp(12);
+        scanPanel.addView(scanProgress, scanProgressParams);
         AlertDialog scanning = new AlertDialog.Builder(this)
-                .setTitle("P AI IS SCANNING")
-                .setMessage("🧹  Inspecting the folder you selected…\\n\\nNo files will be deleted during this scan.")
+                .setTitle("P AI JUNK SCAN")
+                .setView(scanPanel)
                 .setCancelable(false)
                 .create();
         scanning.show();
         PAITheme.styleDialog(scanning, false);
+        ObjectAnimator broomAnimator = ObjectAnimator.ofFloat(
+                broom, View.ROTATION, -24f, 24f, -24f);
+        broomAnimator.setDuration(520L);
+        broomAnimator.setRepeatCount(ValueAnimator.INFINITE);
+        broomAnimator.start();
+        scanning.setOnDismissListener(ignored -> broomAnimator.cancel());
         new Thread(() -> {
             JunkScanResult result = scanJunkFolder(treeUri);
             runOnUiThread(() -> {
@@ -1898,6 +1924,9 @@ public class MainActivity extends FragmentActivity {
         }
         AlertDialog review = new AlertDialog.Builder(this)
                 .setTitle("REVIEW CLEANUP ITEMS")
+                .setMessage("Folder: " + result.folderName + "\\nPossible temporary files: "
+                        + result.candidates.size() + "  •  " + formatStorage(result.candidateBytes)
+                        + "\\nUncheck anything you want to keep. Nothing is removed until you confirm.")
                 .setMultiChoiceItems(labels, checked, (d, which, isChecked) ->
                         checked[which] = isChecked)
                 .setPositiveButton("DELETE SELECTED", (d, w) ->
@@ -1905,13 +1934,6 @@ public class MainActivity extends FragmentActivity {
                 .setNeutralButton("SCAN ANOTHER", (d, w) -> openJunkCleanerPicker())
                 .setNegativeButton("CANCEL", null)
                 .create();
-        review.setOnShowListener(ignored -> {
-            TextView message = review.findViewById(android.R.id.message);
-            if (message != null) message.setText("Folder: " + result.folderName
-                    + "\\nFound " + result.candidates.size() + " possible temporary files ("
-                    + formatStorage(result.candidateBytes)
-                    + "). Uncheck anything you want to keep. Nothing is removed until you confirm.");
-        });
         review.show();
         PAITheme.styleDialog(review, false);
     }
