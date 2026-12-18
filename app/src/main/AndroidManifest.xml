@@ -30,6 +30,9 @@
         android:name="android.hardware.microphone"
         android:required="false" />
 
+    <!-- Core App Manager feature: list installed user and preinstalled applications inside P AI -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
     <!-- APP DISCOVERY AND SPEECH RECOGNITION -->
     <queries>
         <intent>
