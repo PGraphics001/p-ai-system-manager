@@ -730,6 +730,17 @@ public class MainActivity extends FragmentActivity {
         rowThreeParams.topMargin = dp(10);
         contentContainer.addView(rowThree, rowThreeParams);
 
+        // Keep the in-app App Manager directly accessible from the home dashboard.
+        // It lists installed user and system apps inside P AI instead of opening Android Settings.
+        View appManagerCard = createFeatureCard(
+                "▦", "App Manager",
+                "Browse installed apps, real icons and app details inside P AI",
+                CYAN, this::openAppManager);
+        LinearLayout.LayoutParams appManagerParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        appManagerParams.topMargin = dp(10);
+        contentContainer.addView(appManagerCard, appManagerParams);
+
     }
 
         private View createFeatureCard(
