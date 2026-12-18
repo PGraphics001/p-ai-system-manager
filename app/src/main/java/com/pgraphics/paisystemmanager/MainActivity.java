@@ -929,41 +929,193 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void showSecurityCenter() {
-        String[] actions = {
-                "Installed-app security overview",
-                "Scan a selected device folder",
-                "Inspect selected APK file",
-                "Biometric unlock",
-                "Privacy and security",
-                "P AI app permissions"
-        };
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(16), dp(12), dp(16), dp(14));
+        root.setBackground(roundedBackground(PANEL, 20, CYAN));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(content);
+
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setGravity(Gravity.CENTER_HORIZONTAL);
+        hero.setPadding(dp(12), dp(15), dp(12), dp(15));
+        hero.setBackground(roundedBackground(Color.rgb(7, 24, 54), 18, CYAN));
+
+        TextView shield = createText("🛡️", 66, CYAN, true);
+        shield.setGravity(Gravity.CENTER);
+        hero.addView(shield, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(88)));
+
+        TextView brand = createText("P AI ANTIVIRUS", 19, WHITE, true);
+        brand.setGravity(Gravity.CENTER);
+        hero.addView(brand);
+
+        TextView tagline = createText("DEVICE SECURITY • THREAT SCANNING • APP AUDIT",
+                9, CYAN, true);
+        tagline.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams taglineParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        taglineParams.topMargin = dp(5);
+        hero.addView(tagline, taglineParams);
+
+        TextView state = createText("●  READY TO SCAN", 12, Color.rgb(91, 224, 180), true);
+        state.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams stateParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        stateParams.topMargin = dp(11);
+        hero.addView(state, stateParams);
+        content.addView(hero);
+
+        ObjectAnimator pulseX = ObjectAnimator.ofFloat(shield, View.SCALE_X, 1f, 1.08f, 1f);
+        ObjectAnimator pulseY = ObjectAnimator.ofFloat(shield, View.SCALE_Y, 1f, 1.08f, 1f);
+        pulseX.setDuration(1500L);
+        pulseY.setDuration(1500L);
+        pulseX.setRepeatCount(ValueAnimator.INFINITE);
+        pulseY.setRepeatCount(ValueAnimator.INFINITE);
+        pulseX.start();
+        pulseY.start();
+
+        TextView toolsTitle = createText("SECURITY TOOLS", 13, WHITE, true);
+        LinearLayout.LayoutParams toolsTitleParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        toolsTitleParams.topMargin = dp(16);
+        toolsTitleParams.bottomMargin = dp(9);
+        content.addView(toolsTitle, toolsTitleParams);
+
+        LinearLayout rowOne = new LinearLayout(this);
+        rowOne.setOrientation(LinearLayout.HORIZONTAL);
+        rowOne.addView(createSecurityToolCard("🔍", "QUICK SCAN",
+                "Scan a folder you choose", CYAN, view -> {
+                    pulseX.cancel(); pulseY.cancel();
+                    openDeviceFileScanPicker();
+                }), securityToolWeight());
+        rowOne.addView(createSecurityToolCard("📦", "APK INSPECTOR",
+                "Review a selected APK", PAITheme.ELECTRIC_BLUE,
+                view -> openApkInspectionPicker()), securityToolWeight());
+        content.addView(rowOne);
+
+        LinearLayout rowTwo = new LinearLayout(this);
+        rowTwo.setOrientation(LinearLayout.HORIZONTAL);
+        rowTwo.addView(createSecurityToolCard("📱", "APP AUDIT",
+                "Review visible app permissions", CYAN,
+                view -> showAppPermissionAudit()), securityToolWeight());
+        rowTwo.addView(createSecurityToolCard("🛡️", "PRIVACY GUARD",
+                "Security guidance and limits", PAITheme.ELECTRIC_BLUE,
+                view -> showPrivacyInformation()), securityToolWeight());
+        LinearLayout.LayoutParams rowTwoParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rowTwoParams.topMargin = dp(9);
+        content.addView(rowTwo, rowTwoParams);
+
+        TextView statusTitle = createText("PROTECTION STATUS", 13, WHITE, true);
+        LinearLayout.LayoutParams statusTitleParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        statusTitleParams.topMargin = dp(15);
+        statusTitleParams.bottomMargin = dp(7);
+        content.addView(statusTitle, statusTitleParams);
+
+        LinearLayout statusPanel = new LinearLayout(this);
+        statusPanel.setOrientation(LinearLayout.VERTICAL);
+        statusPanel.setPadding(dp(12), dp(11), dp(12), dp(11));
+        statusPanel.setBackground(roundedBackground(Color.rgb(9, 29, 58), 14,
+                PAITheme.ELECTRIC_BLUE));
+        addSecurityStatusLine(statusPanel, "✓", "Manual file scanning", "Available");
+        addSecurityStatusLine(statusPanel, "✓", "APK metadata inspection", "Available");
+        addSecurityStatusLine(statusPanel, "✓", "Installed-app permission audit", "Available");
+        addSecurityStatusLine(statusPanel, "!", "Continuous real-time protection",
+                "Not enabled");
+        content.addView(statusPanel);
+
+        TextView note = createText(
+                "P AI scans only folders you select. Android-protected app data and system areas are outside its reach. A scan with no known match is not a guarantee that a file is safe. Keep Google Play Protect enabled.",
+                10, MUTED, false);
+        note.setLineSpacing(dp(2), 1f);
+        LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        noteParams.topMargin = dp(11);
+        content.addView(note);
+
+        root.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(470)));
+
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("P AI SECURITY CENTRE")
-                .setItems(actions, (created, which) -> {
-                    if (which == 0) {
-                        showAppPermissionAudit();
-                    } else if (which == 1) {
-                        openDeviceFileScanPicker();
-                    } else if (which == 2) {
-                        openApkInspectionPicker();
-                    } else if (which == 3) {
-                        manageBiometricUnlock();
-                    } else if (which == 4) {
-                        showPrivacyInformation();
-                    } else if (which == 5) {
-                        try {
-                            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    Uri.parse("package:" + getPackageName()));
-                            startActivity(intent);
-                        } catch (Exception exception) {
-                            showMessage("Android app permissions could not be opened.");
-                        }
-                    }
-                })
+                .setView(root)
                 .setNegativeButton("CLOSE", null)
                 .create();
+        dialog.setOnDismissListener(ignored -> {
+            pulseX.cancel();
+            pulseY.cancel();
+        });
         dialog.show();
         PAITheme.styleDialog(dialog, false);
+    }
+
+    private LinearLayout.LayoutParams securityToolWeight() {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        params.leftMargin = dp(4);
+        params.rightMargin = dp(4);
+        return params;
+    }
+
+    private LinearLayout createSecurityToolCard(String iconText, String title,
+                                                String description, int accent,
+                                                View.OnClickListener listener) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setPadding(dp(9), dp(11), dp(9), dp(10));
+        card.setBackground(roundedBackground(Color.rgb(9, 29, 58), 15, accent));
+        TextView icon = createText(iconText, 31, accent, true);
+        icon.setGravity(Gravity.CENTER);
+        card.addView(icon, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(42)));
+        TextView name = createText(title, 10, WHITE, true);
+        name.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        nameParams.topMargin = dp(6);
+        card.addView(name, nameParams);
+        TextView detail = createText(description, 9, MUTED, false);
+        detail.setGravity(Gravity.CENTER);
+        detail.setLineSpacing(dp(2), 1f);
+        LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        detailParams.topMargin = dp(5);
+        card.addView(detail, detailParams);
+        card.setClickable(true);
+        card.setFocusable(true);
+        card.setOnClickListener(listener);
+        return card;
+    }
+
+    private void addSecurityStatusLine(LinearLayout parent, String symbol,
+                                       String label, String value) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView marker = createText(symbol, 13,
+                "!".equals(symbol) ? Color.rgb(255, 190, 80) : Color.rgb(91, 224, 180),
+                true);
+        row.addView(marker, new LinearLayout.LayoutParams(dp(22),
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView name = createText(label, 10, WHITE, false);
+        row.addView(name, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView status = createText(value, 9,
+                "Not enabled".equals(value) ? Color.rgb(255, 190, 80) : CYAN, true);
+        row.addView(status);
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rowParams.topMargin = dp(5);
+        rowParams.bottomMargin = dp(5);
+        parent.addView(row, rowParams);
     }
 
     /**
