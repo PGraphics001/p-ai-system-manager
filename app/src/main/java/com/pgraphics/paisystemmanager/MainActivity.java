@@ -1575,7 +1575,7 @@ public class MainActivity extends FragmentActivity {
             TextView back = createText("‹", 32, CYAN, true);
             back.setGravity(Gravity.CENTER);
             header.addView(back, new LinearLayout.LayoutParams(dp(42), dp(46)));
-            back.setOnClickListener(v -> buildDashboard());
+            back.setOnClickListener(v -> returnToDashboard());
 
             LinearLayout heading = new LinearLayout(this);
             heading.setOrientation(LinearLayout.VERTICAL);
