@@ -658,8 +658,8 @@ public class MainActivity extends FragmentActivity {
 
         LinearLayout rowOne = new LinearLayout(this);
         rowOne.setOrientation(LinearLayout.HORIZONTAL);
-        rowOne.addView(createFeatureCard("✧", "Junk Cleaner",
-                "Clear P AI temporary cache only", CYAN, this::confirmClearOwnCache), weightedParams());
+        rowOne.addView(createFeatureCard("🧹", "Junk Cleaner",
+                "Scan shared device folders", CYAN, this::showJunkCleaner), weightedParams());
         rowOne.addView(createFeatureCard("▤", "Storage Manager",
                 "Analyse and manage storage", PAITheme.ELECTRIC_BLUE,
                 this::openAdvancedStorageManagement), weightedParams());
@@ -2699,12 +2699,46 @@ public class MainActivity extends FragmentActivity {
             content.addView(diagnostic, diagnosticParams);
         }
 
-        TextView maintenanceTitle = createText("MAINTENANCE TOOLS", 13, CYAN, true);
+        TextView maintenanceTitle = createText("P AI MAINTENANCE CENTRE", 15, WHITE, true);
         LinearLayout.LayoutParams maintenanceTitleParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         maintenanceTitleParams.topMargin = dp(8);
-        maintenanceTitleParams.bottomMargin = dp(10);
+        maintenanceTitleParams.bottomMargin = dp(5);
         content.addView(maintenanceTitle, maintenanceTitleParams);
+        content.addView(createText(
+                "Smart device care  •  Safe cleanup  •  Live system checks", 11, MUTED, false));
+
+        LinearLayout cleanerFeature = createMaintenanceFeatureCard(
+                "🧹", "DEVICE JUNK CLEANER",
+                "Scan user-approved folders and review temporary files before deletion.",
+                "SCAN STORAGE", CYAN, this::showJunkCleaner);
+        LinearLayout.LayoutParams cleanerParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cleanerParams.topMargin = dp(12);
+        content.addView(cleanerFeature, cleanerParams);
+
+        LinearLayout toolsRow = new LinearLayout(this);
+        toolsRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout boostFeature = createMaintenanceFeatureCard(
+                "🚀", "SYSTEM BOOST",
+                "Check RAM and run safe app-process maintenance.",
+                "BOOST", PAITheme.ELECTRIC_BLUE, this::showSystemBoost);
+        LinearLayout coolerFeature = createMaintenanceFeatureCard(
+                "🌀", "CPU COOLER",
+                "Check thermal status and get safe cooling guidance.",
+                "CHECK", CYAN, this::showCpuCooler);
+        LinearLayout.LayoutParams boostParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        boostParams.rightMargin = dp(6);
+        toolsRow.addView(boostFeature, boostParams);
+        LinearLayout.LayoutParams coolerParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        coolerParams.leftMargin = dp(6);
+        toolsRow.addView(coolerFeature, coolerParams);
+        LinearLayout.LayoutParams toolsRowParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        toolsRowParams.topMargin = dp(10);
+        content.addView(toolsRow, toolsRowParams);
 
         LinearLayout cachePanel = new LinearLayout(this);
         cachePanel.setOrientation(LinearLayout.HORIZONTAL);
