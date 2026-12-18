@@ -165,10 +165,35 @@ public class MainActivity extends FragmentActivity {
     private static class DeviceFileFingerprint {
         final String name;
         final String sha256;
+        final Uri fileUri;
+        final Uri parentUri;
+        final Uri treeUri;
 
-        DeviceFileFingerprint(String name, String sha256) {
+        DeviceFileFingerprint(String name, String sha256, Uri fileUri,
+                              Uri parentUri, Uri treeUri) {
             this.name = name;
             this.sha256 = sha256;
+            this.fileUri = fileUri;
+            this.parentUri = parentUri;
+            this.treeUri = treeUri;
+        }
+    }
+
+    private static class DeviceFileThreat {
+        final String name;
+        final String sha256;
+        final Uri fileUri;
+        final Uri parentUri;
+        final Uri treeUri;
+        final String source;
+
+        DeviceFileThreat(DeviceFileFingerprint file, String source) {
+            this.name = file.name;
+            this.sha256 = file.sha256;
+            this.fileUri = file.fileUri;
+            this.parentUri = file.parentUri;
+            this.treeUri = file.treeUri;
+            this.source = source;
         }
     }
 
@@ -186,6 +211,7 @@ public class MainActivity extends FragmentActivity {
         final List<String> detections = new ArrayList<>();
         final List<String> sampleFingerprints = new ArrayList<>();
         final List<DeviceFileFingerprint> onlineCandidates = new ArrayList<>();
+        final List<DeviceFileThreat> threats = new ArrayList<>();
         int onlineLookups;
         int onlineKnownMalware;
         int onlineNoMatch;
@@ -4510,6 +4536,11 @@ public class MainActivity extends FragmentActivity {
                             if (signature != null) {
                                 if (signature.isMalware()) {
                                     result.malwareSignatureMatches++;
+                                    result.threats.add(new DeviceFileThreat(
+                                            new DeviceFileFingerprint(name, sha256, fileUri,
+                                                    DocumentsContract.buildDocumentUriUsingTree(
+                                                            treeUri, parentId), treeUri),
+                                            "Local malware signature"));
                                 } else {
                                     result.testPatternMatches++;
                                 }
@@ -4524,7 +4555,9 @@ public class MainActivity extends FragmentActivity {
                                 result.sampleFingerprints.add(name + "\nSHA-256: " + sha256);
                             }
                             if (result.onlineCandidates.size() < MAX_ONLINE_LOOKUPS_PER_SCAN) {
-                                result.onlineCandidates.add(new DeviceFileFingerprint(name, sha256));
+                                result.onlineCandidates.add(new DeviceFileFingerprint(name, sha256,
+                                        fileUri, DocumentsContract.buildDocumentUriUsingTree(
+                                                treeUri, parentId), treeUri));
                             }
                         } catch (Exception fileException) {
                             result.unreadableFiles++;
@@ -4591,9 +4624,17 @@ public class MainActivity extends FragmentActivity {
                 .append(MAX_ONLINE_LOOKUPS_PER_SCAN)
                 .append(" selected file fingerprints per scan. Only SHA-256 hashes are sent; file contents and file names are not uploaded. A no-match result is UNKNOWN, not certified clean. No files were changed, deleted, installed or uploaded. Android-protected app data and system areas are outside this scan.");
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("P AI DEVICE FILE SCAN")
-                .setMessage(report.toString())
-                .setPositiveButton("Done", null)
+                .setTitle(result.threats.isEmpty()
+                        ? "P AI DEVICE FILE SCAN" : "⚠ THREAT DETECTED")
+                .setMessage(result.threats.isEmpty() ? report.toString()
+                        : "P AI SECURITY ALERT\n\n"
+                        + result.threats.size() + " file(s) matched confirmed malware signatures. "
+                        + "Your selected folder contains a confirmed threat.\n\n"
+                        + "Review the detected file(s) and choose quarantine, delete, or keep. "
+                        + "P AI will not change any file without your confirmation.\n\n"
+                        + report)
+                .setPositiveButton(result.threats.isEmpty() ? "Done" : "REVIEW THREATS",
+                        (d, w) -> { if (!result.threats.isEmpty()) showThreatActions(result); })
                 .setNeutralButton("Check online (max 5)",
                         (created, which) -> confirmOnlineThreatLookup(result))
                 .setNegativeButton("Scan another folder",
@@ -4601,6 +4642,86 @@ public class MainActivity extends FragmentActivity {
                 .create();
         dialog.show();
         PAITheme.styleDialog(dialog, false);
+    }
+
+    private void showThreatActions(DeviceFileScanResult result) {
+        if (result == null || result.threats.isEmpty()) return;
+        String[] names = new String[result.threats.size()];
+        for (int i = 0; i < result.threats.size(); i++) {
+            DeviceFileThreat threat = result.threats.get(i);
+            names[i] = "⚠ " + threat.name + "  •  " + threat.source;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("CONFIRMED THREATS")
+                .setItems(names, (dialog, which) ->
+                        showThreatFileActions(result.threats.get(which)))
+                .setNegativeButton("CLOSE", null)
+                .show();
+    }
+
+    private void showThreatFileActions(DeviceFileThreat threat) {
+        new AlertDialog.Builder(this)
+                .setTitle("MALWARE DETECTED")
+                .setMessage("File: " + threat.name + "\nDetection: " + threat.source
+                        + "\n\nChoose what P AI should do. Quarantine attempts to move this exact file "
+                        + "into a P AI_Quarantine folder in the same selected storage location. "
+                        + "If the storage provider does not support moving files, the file will be left untouched.")
+                .setPositiveButton("QUARANTINE", (d, w) -> quarantineThreatFile(threat))
+                .setNegativeButton("DELETE", (d, w) -> confirmThreatDeletion(threat))
+                .setNeutralButton("KEEP FILE", null)
+                .show();
+    }
+
+    private void quarantineThreatFile(DeviceFileThreat threat) {
+        new Thread(() -> {
+            String outcome;
+            try {
+                Uri quarantineFolder = DocumentsContract.createDirectory(
+                        getContentResolver(), threat.parentUri, "PAI_Quarantine");
+                if (quarantineFolder == null) {
+                    throw new java.io.IOException("Storage provider refused to create quarantine folder.");
+                }
+                Uri moved = DocumentsContract.moveDocument(getContentResolver(),
+                        threat.fileUri, threat.parentUri, quarantineFolder);
+                outcome = moved == null
+                        ? "P AI could not move the file. It has been left in its original location."
+                        : "QUARANTINED: " + threat.name
+                        + "\nThe file was moved into PAI_Quarantine.";
+            } catch (Exception exception) {
+                Log.w("PAI_ANTIVIRUS", "Quarantine operation was not supported or failed.", exception);
+                outcome = "QUARANTINE NOT COMPLETED\nThe file has not been intentionally deleted. "
+                        + "Your storage provider may not support secure file moves. You can try Delete "
+                        + "or leave the file untouched.";
+            }
+            final String message = outcome;
+            runOnUiThread(() -> showInformationDialog("P AI QUARANTINE RESULT", message));
+        }, "PAI-Threat-Quarantine").start();
+    }
+
+    private void confirmThreatDeletion(DeviceFileThreat threat) {
+        new AlertDialog.Builder(this)
+                .setTitle("DELETE CONFIRMED MALWARE?")
+                .setMessage("Permanently delete this detected file?\n\n" + threat.name
+                        + "\n\nThis may not be reversible.")
+                .setPositiveButton("DELETE FILE", (d, w) -> deleteThreatFile(threat))
+                .setNegativeButton("CANCEL", null)
+                .show();
+    }
+
+    private void deleteThreatFile(DeviceFileThreat threat) {
+        new Thread(() -> {
+            boolean deleted = false;
+            try {
+                deleted = DocumentsContract.deleteDocument(
+                        getContentResolver(), threat.fileUri);
+            } catch (Exception exception) {
+                Log.w("PAI_ANTIVIRUS", "User-approved threat deletion failed.", exception);
+            }
+            final boolean success = deleted;
+            runOnUiThread(() -> showInformationDialog("P AI THREAT REMOVAL",
+                    success ? "THREAT FILE DELETED\n" + threat.name
+                            : "P AI could not delete this file. It remains in its original location."));
+        }, "PAI-Threat-Delete").start();
     }
 
     private void confirmOnlineThreatLookup(DeviceFileScanResult result) {
@@ -4646,6 +4767,13 @@ public class MainActivity extends FragmentActivity {
                             if (!signature.isEmpty()) detail.append("\nSignature: ").append(signature);
                             if (!fileType.isEmpty()) detail.append("\nFile type: ").append(fileType);
                             result.onlineDetections.add(detail.toString());
+                            for (DeviceFileFingerprint candidate : result.onlineCandidates) {
+                                if (candidate.sha256.equals(fingerprint.sha256)) {
+                                    result.threats.add(new DeviceFileThreat(candidate,
+                                            "MalwareBazaar confirmed hash match"));
+                                    break;
+                                }
+                            }
                         } else if ("NO_MATCH".equals(verdict)) {
                             result.onlineNoMatch++;
                         } else {
