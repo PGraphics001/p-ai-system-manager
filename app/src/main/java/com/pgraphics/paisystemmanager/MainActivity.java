@@ -1514,13 +1514,9 @@ public class MainActivity extends FragmentActivity {
         }
     }
 
-        private void showDashboard() {
-
-        Toast.makeText(
-                this,
-                "You are on P AI Home.",
-                Toast.LENGTH_SHORT
-        ).show();
+    private void showDashboard() {
+        // The Home destination must restore the actual dashboard, not only show a toast.
+        returnToDashboard();
     }
 
     // =========================================================
@@ -1555,6 +1551,7 @@ public class MainActivity extends FragmentActivity {
     // =========================================================
 
     private void openAppManager() {
+        deviceManagerOpen = true;
         try {
             final PackageManager packageManager = getPackageManager();
             final ArrayList<android.content.pm.ApplicationInfo> installedApps =
@@ -4816,6 +4813,7 @@ public class MainActivity extends FragmentActivity {
     // =========================================================
 
     private void openAdvancedStorageManagement() {
+        deviceManagerOpen = true;
         long total = 0L;
         long available = 0L;
         long used = 0L;
