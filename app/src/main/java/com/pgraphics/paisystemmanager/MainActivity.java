@@ -966,7 +966,6 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void showSecurityCenter() {
-        deviceManagerOpen = true;
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(12), dp(10), dp(12), dp(12));
