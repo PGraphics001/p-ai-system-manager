@@ -94,6 +94,8 @@ public class ChatActivity extends Activity {
     private static final int READ_TIMEOUT_MS = 45000;
     private static final int MAX_TTS_CHUNK_LENGTH = 3000;
 
+    // Base names are retained only for one-time, verified legacy migration.
+    // Active chat storage appends the authenticated Supabase user ID.
     private static final String HISTORY_PREFS = "pai_conversation_history";
     private static final String HISTORY_KEY = "messages";
     private static final String CONVERSATIONS_PREFS = "pai_conversations";
@@ -868,21 +870,137 @@ public class ChatActivity extends Activity {
         themeMode = themePreferences.getString("theme_mode", "dark");
         applyThemeColors();
 
-        historyPreferences = getSharedPreferences(
-                HISTORY_PREFS,
-                MODE_PRIVATE
-        );
-        conversationsPreferences = getSharedPreferences(
-                CONVERSATIONS_PREFS,
-                MODE_PRIVATE
-        );
-        loadConversations();
+        initializeAccountScopedChat();
+    }
 
-        buildInterface();
-        initializeTextToSpeech();
-        updateStatus("Ready");
-        if (getIntent().getBooleanExtra("open_history", false)) {
-            showConversationHistory();
+    /**
+     * Resolve the authenticated Supabase user before opening local chat data.
+     * Conversation files are account-scoped so another signed-in account
+     * cannot see the previous account's local history on this device.
+     */
+    private void initializeAccountScopedChat() {
+        AuthSessionManager.getInstance(this).getSavedAccount(result -> {
+            if (isFinishing() || isDestroyed()) return;
+
+            if (result == null || !result.success
+                    || result.userId == null
+                    || !result.userId.matches("[A-Za-z0-9-]{1,80}")) {
+                Toast.makeText(this,
+                        "Your signed-in account could not be verified. Please sign in again.",
+                        Toast.LENGTH_LONG).show();
+                Intent intent = new Intent(this, AuthActivity.class);
+                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                        | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                startActivity(intent);
+                finish();
+                return;
+            }
+
+            String accountStorageId = result.userId;
+            historyPreferences = getSharedPreferences(
+                    HISTORY_PREFS + "_" + accountStorageId,
+                    MODE_PRIVATE
+            );
+            conversationsPreferences = getSharedPreferences(
+                    CONVERSATIONS_PREFS + "_" + accountStorageId,
+                    MODE_PRIVATE
+            );
+
+            if (!migrateLegacyConversationStorage(accountStorageId)) {
+                Toast.makeText(this,
+                        "P AI could not safely prepare your private chat history. Please reopen the chat.",
+                        Toast.LENGTH_LONG).show();
+                finish();
+                return;
+            }
+
+            loadConversations();
+            buildInterface();
+            initializeTextToSpeech();
+            updateStatus("Ready");
+            if (getIntent().getBooleanExtra("open_history", false)) {
+                showConversationHistory();
+            }
+        });
+    }
+
+    /**
+     * Assigns the old, unscoped conversation data to the first authenticated
+     * account that claims it. The original legacy preferences are retained;
+     * migration is copied and verified before account-scoped history is used.
+     */
+    private boolean migrateLegacyConversationStorage(String accountId) {
+        synchronized (ChatActivity.class) {
+            SharedPreferences migrationPreferences = getSharedPreferences(
+                    "pai_conversation_migration",
+                    MODE_PRIVATE
+            );
+            SharedPreferences legacyConversations = getSharedPreferences(
+                    CONVERSATIONS_PREFS,
+                    MODE_PRIVATE
+            );
+            SharedPreferences legacyHistory = getSharedPreferences(
+                    HISTORY_PREFS,
+                    MODE_PRIVATE
+            );
+
+            String legacyOwner = migrationPreferences.getString(
+                    "legacy_owner_user_id", "");
+            boolean hasLegacyData = legacyConversations.contains(CONVERSATIONS_KEY)
+                    || legacyHistory.contains(HISTORY_KEY);
+
+            if (hasLegacyData && legacyOwner.isEmpty()) {
+                boolean claimed = migrationPreferences.edit()
+                        .putString("legacy_owner_user_id", accountId)
+                        .commit();
+                if (!claimed) return false;
+                legacyOwner = accountId;
+            }
+
+            if (hasLegacyData && !accountId.equals(legacyOwner)) {
+                // Another account owns the old shared history. Never expose it.
+                return true;
+            }
+
+            SharedPreferences.Editor editor = conversationsPreferences.edit();
+            boolean hasConversationCopy = false;
+            if (!conversationsPreferences.contains(CONVERSATIONS_KEY)
+                    && legacyConversations.contains(CONVERSATIONS_KEY)) {
+                editor.putString(CONVERSATIONS_KEY,
+                        legacyConversations.getString(CONVERSATIONS_KEY, "[]"));
+                hasConversationCopy = true;
+            }
+            if (!conversationsPreferences.contains(ACTIVE_CONVERSATION_KEY)
+                    && legacyConversations.contains(ACTIVE_CONVERSATION_KEY)) {
+                editor.putString(ACTIVE_CONVERSATION_KEY,
+                        legacyConversations.getString(ACTIVE_CONVERSATION_KEY, ""));
+                hasConversationCopy = true;
+            }
+
+            SharedPreferences.Editor historyEditor = historyPreferences.edit();
+            boolean hasHistoryCopy = false;
+            if (!historyPreferences.contains(HISTORY_KEY)
+                    && legacyHistory.contains(HISTORY_KEY)) {
+                historyEditor.putString(HISTORY_KEY,
+                        legacyHistory.getString(HISTORY_KEY, "[]"));
+                hasHistoryCopy = true;
+            }
+
+            if (hasConversationCopy && !editor.commit()) return false;
+            if (hasHistoryCopy && !historyEditor.commit()) return false;
+
+            // Verify every copied value before continuing into the chat screen.
+            if (hasConversationCopy
+                    && !conversationsPreferences.getString(CONVERSATIONS_KEY, "")
+                    .equals(legacyConversations.getString(CONVERSATIONS_KEY, "[]"))) {
+                return false;
+            }
+            if (hasHistoryCopy
+                    && !historyPreferences.getString(HISTORY_KEY, "")
+                    .equals(legacyHistory.getString(HISTORY_KEY, "[]"))) {
+                return false;
+            }
+            return true;
         }
     }
 
