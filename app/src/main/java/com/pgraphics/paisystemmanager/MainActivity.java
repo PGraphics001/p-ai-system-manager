@@ -966,6 +966,7 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void showSecurityCenter() {
+        deviceManagerOpen = true;
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(12), dp(10), dp(12), dp(12));
@@ -1448,8 +1449,8 @@ public class MainActivity extends FragmentActivity {
 
     private void showNavigationDrawer() {
         final String[] menuItems = {
-                "Home", "App Manager", "Device Manager", "Tools", "Account Settings",
-                "Preferences", "Update Manager", "Help and About", "Log Out"
+                "Home", "App Manager", "Device Manager", "Storage Manager", "Tools",
+                "Account Settings", "Preferences", "Update Manager", "Help and About", "Log Out"
         };
 
         LinearLayout drawer = new LinearLayout(this);
@@ -1504,12 +1505,13 @@ public class MainActivity extends FragmentActivity {
             case 0: showDashboard(); break;
             case 1: openAppManager(); break;
             case 2: openDeviceManager(); break;
-            case 3: openTools(); break;
-            case 4: openAccountSettings(); break;
-            case 5: openPreferences(); break;
-            case 6: UpdateManager.checkForUpdates(this); break;
-            case 7: showHelpAndAbout(); break;
-            case 8: showLogoutNotice(); break;
+            case 3: openAdvancedStorageManagement(); break;
+            case 4: openTools(); break;
+            case 5: openAccountSettings(); break;
+            case 6: openPreferences(); break;
+            case 7: UpdateManager.checkForUpdates(this); break;
+            case 8: showHelpAndAbout(); break;
+            case 9: showLogoutNotice(); break;
             default: break;
         }
     }
