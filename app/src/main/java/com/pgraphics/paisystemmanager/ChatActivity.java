@@ -947,6 +947,7 @@ public class ChatActivity extends Activity {
             String legacyOwner = migrationPreferences.getString(
                     "legacy_owner_user_id", "");
             boolean hasLegacyData = legacyConversations.contains(CONVERSATIONS_KEY)
+                    || legacyConversations.contains(ACTIVE_CONVERSATION_KEY)
                     || legacyHistory.contains(HISTORY_KEY);
 
             if (hasLegacyData && legacyOwner.isEmpty()) {
@@ -963,18 +964,19 @@ public class ChatActivity extends Activity {
             }
 
             SharedPreferences.Editor editor = conversationsPreferences.edit();
-            boolean hasConversationCopy = false;
+            boolean hasConversationListCopy = false;
+            boolean hasActiveConversationCopy = false;
             if (!conversationsPreferences.contains(CONVERSATIONS_KEY)
                     && legacyConversations.contains(CONVERSATIONS_KEY)) {
                 editor.putString(CONVERSATIONS_KEY,
                         legacyConversations.getString(CONVERSATIONS_KEY, "[]"));
-                hasConversationCopy = true;
+                hasConversationListCopy = true;
             }
             if (!conversationsPreferences.contains(ACTIVE_CONVERSATION_KEY)
                     && legacyConversations.contains(ACTIVE_CONVERSATION_KEY)) {
                 editor.putString(ACTIVE_CONVERSATION_KEY,
                         legacyConversations.getString(ACTIVE_CONVERSATION_KEY, ""));
-                hasConversationCopy = true;
+                hasActiveConversationCopy = true;
             }
 
             SharedPreferences.Editor historyEditor = historyPreferences.edit();
@@ -986,13 +988,19 @@ public class ChatActivity extends Activity {
                 hasHistoryCopy = true;
             }
 
-            if (hasConversationCopy && !editor.commit()) return false;
+            if ((hasConversationListCopy || hasActiveConversationCopy)
+                    && !editor.commit()) return false;
             if (hasHistoryCopy && !historyEditor.commit()) return false;
 
-            // Verify every copied value before continuing into the chat screen.
-            if (hasConversationCopy
+            // Verify each copied value independently before opening the chat.
+            if (hasConversationListCopy
                     && !conversationsPreferences.getString(CONVERSATIONS_KEY, "")
                     .equals(legacyConversations.getString(CONVERSATIONS_KEY, "[]"))) {
+                return false;
+            }
+            if (hasActiveConversationCopy
+                    && !conversationsPreferences.getString(ACTIVE_CONVERSATION_KEY, "")
+                    .equals(legacyConversations.getString(ACTIVE_CONVERSATION_KEY, ""))) {
                 return false;
             }
             if (hasHistoryCopy
