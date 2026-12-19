@@ -841,8 +841,8 @@ public class MainActivity extends FragmentActivity {
     private void buildRecentActivitySection() {
 
         addSectionTitle(
-                "Recent Activity",
-                "Your recent activity"
+                "System Status",
+                "Current application status"
         );
 
         LinearLayout activityCard = new LinearLayout(this);
@@ -883,7 +883,7 @@ public class MainActivity extends FragmentActivity {
         detailsParams.leftMargin = dp(13);
 
         TextView activity = createText(
-                "P AI Home opened",
+                "P AI is ready",
                 14,
                 WHITE,
                 true
@@ -892,7 +892,7 @@ public class MainActivity extends FragmentActivity {
         activityDetails.addView(activity);
 
         TextView activityDescription = createText(
-                "P AI System Manager is ready for use.",
+                "Your dashboard and device management tools are available.",
                 11,
                 MUTED,
                 false
