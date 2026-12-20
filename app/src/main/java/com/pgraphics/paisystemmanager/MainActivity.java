@@ -5338,7 +5338,11 @@ public class MainActivity extends FragmentActivity {
                             }
                             if (result.byteLimitReached && fileBytes > MAX_DEVICE_SCAN_FILE_BYTES) {
                                 result.unreadableFiles++;
-                                continue;
+                                // Stop the scan when a provider reports no size and the stream
+                                // exceeds the per-file cap. This prevents repeated oversized
+                                // files from consuming unbounded scan time.
+                                pending.clear();
+                                break;
                             }
                             if (result.byteLimitReached
                                     && result.bytesHashed + fileBytes > MAX_DEVICE_SCAN_BYTES) {
