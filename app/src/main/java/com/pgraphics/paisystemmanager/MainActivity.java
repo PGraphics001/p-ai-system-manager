@@ -224,6 +224,7 @@ public class MainActivity extends FragmentActivity {
         int onlineKnownMalware;
         int onlineNoMatch;
         int onlineErrors;
+        boolean onlineLookupStarted;
         boolean cancelled;
         final List<String> onlineDetections = new ArrayList<>();
     }
@@ -5534,10 +5535,10 @@ public class MainActivity extends FragmentActivity {
             addAntivirusReportAction(root, "REVIEW DETECTED THREATS (" + result.threats.size() + ")",
                     () -> showThreatActions(result));
         }
-        if (!result.onlineCandidates.isEmpty()) {
+        if (!result.onlineCandidates.isEmpty() && !result.onlineLookupStarted) {
             addAntivirusReportAction(root, "CHECK ONLINE (MAX 5 HASHES)",
                     () -> confirmOnlineThreatLookup(result));
-        } else {
+        } else if (result.onlineCandidates.isEmpty()) {
             TextView noOnlineCheck = createText(
                     "ONLINE CHECK UNAVAILABLE — No files were fingerprinted in this scan.",
                     10, MUTED, false);
@@ -5769,6 +5770,10 @@ public class MainActivity extends FragmentActivity {
             showMessage("No file fingerprints are available for online checking.");
             return;
         }
+        if (result.onlineLookupStarted) {
+            showMessage("Online checking has already been used for this scan.");
+            return;
+        }
 
         int count = result.onlineCandidates.size();
         AlertDialog consent = new AlertDialog.Builder(this)
@@ -5787,6 +5792,9 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void runOnlineThreatLookup(DeviceFileScanResult result) {
+        if (result == null || result.onlineLookupStarted) return;
+        // Enforce the five-hash limit across the entire scan, not per button tap.
+        result.onlineLookupStarted = true;
         showMessage("P AI is checking selected fingerprints online. Please wait.");
         new Thread(() -> {
             try {
