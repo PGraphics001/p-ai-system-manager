@@ -103,6 +103,7 @@ public class MainActivity extends FragmentActivity {
     private AlertDialog activeAntivirusScanDialog;
     private ObjectAnimator activeAntivirusScanAnimator;
     private TextView activeAntivirusScanStatus;
+    private volatile boolean antivirusScanCancellationRequested = false;
     private boolean signingOut = false;
     private boolean startupFailed = false;
     private String startupFailureDetails = "";
@@ -223,6 +224,7 @@ public class MainActivity extends FragmentActivity {
         int onlineKnownMalware;
         int onlineNoMatch;
         int onlineErrors;
+        boolean cancelled;
         final List<String> onlineDetections = new ArrayList<>();
     }
 
@@ -2957,6 +2959,25 @@ public class MainActivity extends FragmentActivity {
         LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(-1, -2);
         statusParams.topMargin = dp(12);
         root.addView(activeAntivirusScanStatus, statusParams);
+        TextView stop = createText("STOP SCAN", 14, WHITE, true);
+        stop.setGravity(Gravity.CENTER);
+        stop.setPadding(dp(22), dp(13), dp(22), dp(13));
+        stop.setBackground(roundedBackground(Color.rgb(104, 28, 48), 14,
+                Color.rgb(255, 105, 115)));
+        LinearLayout.LayoutParams stopParams = new LinearLayout.LayoutParams(-1, -2);
+        stopParams.topMargin = dp(24);
+        root.addView(stop, stopParams);
+        stop.setClickable(true);
+        stop.setFocusable(true);
+        stop.setOnClickListener(v -> {
+            antivirusScanCancellationRequested = true;
+            stop.setText("STOPPING SCAN...");
+            stop.setEnabled(false);
+            if (activeAntivirusScanStatus != null) {
+                activeAntivirusScanStatus.setText(
+                        "Cancellation requested. Safely stopping the current file scan...");
+            }
+        });
         setContentView(root);
     }
 
@@ -5192,6 +5213,7 @@ public class MainActivity extends FragmentActivity {
     private void startDeviceFileScan(Uri treeUri) {
         String scanMode = pendingDeviceScanMode;
         pendingDeviceScanMode = "DEEP";
+        antivirusScanCancellationRequested = false;
         showAntivirusScanningDialog();
         new Thread(() -> {
             DeviceFileScanResult result;
@@ -5210,6 +5232,7 @@ public class MainActivity extends FragmentActivity {
                 result.scanMode = "QUICK".equals(scanMode) ? "Quick scan" : "Deep scan";
                 result.inaccessibleFolders++;
             }
+            result.cancelled = result.cancelled || antivirusScanCancellationRequested;
             DeviceFileScanResult completed = result;
             runOnUiThread(() -> {
                 dismissAntivirusScanningDialog();
@@ -5250,7 +5273,7 @@ public class MainActivity extends FragmentActivity {
                 DocumentsContract.Document.COLUMN_SIZE
         };
         int documents = 0;
-        while (!pending.isEmpty()) {
+        while (!pending.isEmpty() && !antivirusScanCancellationRequested) {
             StorageScanNode node = pending.removeFirst();
             if (node.depth > MAX_STORAGE_SCAN_DEPTH) {
                 result.documentLimitReached = true;
@@ -5274,7 +5297,7 @@ public class MainActivity extends FragmentActivity {
                             DocumentsContract.Document.COLUMN_DISPLAY_NAME);
                     int sizeCol = cursor.getColumnIndex(
                             DocumentsContract.Document.COLUMN_SIZE);
-                    while (cursor.moveToNext()) {
+                    while (cursor.moveToNext() && !antivirusScanCancellationRequested) {
                         documents++;
                         if (documents > MAX_DEVICE_SCAN_DOCUMENTS) {
                             result.documentLimitReached = true;
@@ -5327,7 +5350,8 @@ public class MainActivity extends FragmentActivity {
                             byte[] buffer = new byte[32768];
                             long fileBytes = 0L;
                             int read;
-                            while ((read = input.read(buffer)) != -1) {
+                            while (!antivirusScanCancellationRequested
+                                    && (read = input.read(buffer)) != -1) {
                                 fileBytes += read;
                                 if (fileBytes > MAX_DEVICE_SCAN_FILE_BYTES
                                         || result.bytesHashed + fileBytes > MAX_DEVICE_SCAN_BYTES) {
@@ -5403,6 +5427,7 @@ public class MainActivity extends FragmentActivity {
                         "A selected folder could not be read.", folderException);
             }
         }
+        result.cancelled = antivirusScanCancellationRequested;
         if (progressListener != null) {
             progressListener.onProgress(result.filesHashed,
                     result.foldersFound, result.bytesHashed);
@@ -5464,6 +5489,9 @@ public class MainActivity extends FragmentActivity {
             }
             report.append("\nA no-match result is not proof that a file is safe.");
         }
+        if (result.cancelled) {
+            report.append("\n\nSCAN CANCELLED BY USER. The figures above are partial results only.");
+        }
         report.append("\n\nDETECTION LIMITS: The local catalogue currently contains the harmless EICAR test pattern only. Online checking is optional and checks at most ")
                 .append(MAX_ONLINE_LOOKUPS_PER_SCAN)
                 .append(" selected file fingerprints per scan. Only SHA-256 hashes are sent; file contents and file names are not uploaded. A no-match result is UNKNOWN, not certified clean. No files were changed, deleted, installed or uploaded. Android-protected app data and system areas are outside this scan.");
@@ -5478,10 +5506,13 @@ public class MainActivity extends FragmentActivity {
         back.setOnClickListener(v -> showSecurityCenter());
         top.addView(createText("P AI SCAN REPORT", 16, WHITE, true));
         root.addView(top);
-        TextView verdict = createText(result.threats.isEmpty()
-                ? "SCAN FINISHED — NO KNOWN MATCHES"
-                : "SECURITY ALERT — THREAT MATCH FOUND", 13,
-                result.threats.isEmpty() ? CYAN : Color.rgb(255, 110, 100), true);
+        TextView verdict = createText(result.cancelled
+                ? "SCAN CANCELLED — PARTIAL RESULTS"
+                : (result.threats.isEmpty()
+                    ? "SCAN FINISHED — NO KNOWN MATCHES"
+                    : "SECURITY ALERT — THREAT MATCH FOUND"), 13,
+                result.cancelled ? MUTED
+                    : (result.threats.isEmpty() ? CYAN : Color.rgb(255, 110, 100)), true);
         verdict.setPadding(dp(12), dp(12), dp(12), dp(12));
         verdict.setBackground(roundedBackground(PANEL, 14, result.threats.isEmpty() ? CYAN : Color.rgb(255, 110, 100)));
         LinearLayout.LayoutParams verdictParams = new LinearLayout.LayoutParams(-1, -2);
