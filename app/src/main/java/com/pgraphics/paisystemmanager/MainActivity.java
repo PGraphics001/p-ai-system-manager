@@ -5482,34 +5482,98 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void showThreatActions(DeviceFileScanResult result) {
-        if (result == null || result.threats.isEmpty()) return;
-        String[] names = new String[result.threats.size()];
+        if (result == null || result.threats.isEmpty()) {
+            if (result != null) showDeviceFileScanReport(result);
+            return;
+        }
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(16), dp(12), dp(16), dp(18));
+        root.setBackground(PAITheme.createTechBackground());
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = createText("‹", 34, CYAN, true);
+        header.addView(back, new LinearLayout.LayoutParams(dp(44), dp(48)));
+        back.setOnClickListener(v -> showDeviceFileScanReport(result));
+        header.addView(createText("THREAT REVIEW", 16, WHITE, true));
+        root.addView(header);
+
+        TextView intro = createText(
+                "Review each detected file. P AI will not change, quarantine or delete anything unless you choose an action.",
+                11, MUTED, false);
+        LinearLayout.LayoutParams introParams = new LinearLayout.LayoutParams(-1, -2);
+        introParams.topMargin = dp(8);
+        root.addView(intro, introParams);
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
         for (int i = 0; i < result.threats.size(); i++) {
             DeviceFileThreat threat = result.threats.get(i);
-            names[i] = "⚠ " + threat.name + "  •  " + threat.source;
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(dp(13), dp(12), dp(13), dp(12));
+            card.setBackground(roundedBackground(PANEL, 13, Color.rgb(220, 82, 78)));
+            TextView name = createText("⚠ " + threat.name, 12, WHITE, true);
+            card.addView(name);
+            TextView source = createText(threat.source + "\nTap to review available actions.",
+                    10, MUTED, false);
+            LinearLayout.LayoutParams sourceParams = new LinearLayout.LayoutParams(-1, -2);
+            sourceParams.topMargin = dp(6);
+            card.addView(source, sourceParams);
+            LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
+            cardParams.topMargin = dp(8);
+            list.addView(card, cardParams);
+            card.setClickable(true);
+            card.setFocusable(true);
+            card.setOnClickListener(v -> showThreatFileActions(result, threat));
         }
-        new AlertDialog.Builder(this)
-                .setTitle("CONFIRMED THREATS")
-                .setItems(names, (dialog, which) ->
-                        showThreatFileActions(result.threats.get(which)))
-                .setNegativeButton("CLOSE", null)
-                .show();
+        scroll.addView(list);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        addAntivirusReportAction(root, "BACK TO SCAN REPORT",
+                () -> showDeviceFileScanReport(result));
+        setContentView(root);
     }
 
-    private void showThreatFileActions(DeviceFileThreat threat) {
-        new AlertDialog.Builder(this)
-                .setTitle("MALWARE DETECTED")
-                .setMessage("File: " + threat.name + "\nDetection: " + threat.source
-                        + "\n\nChoose what P AI should do. Quarantine attempts to move this exact file "
-                        + "into a P AI_Quarantine folder in the same selected storage location. "
-                        + "If the storage provider does not support moving files, the file will be left untouched.")
-                .setPositiveButton("QUARANTINE", (d, w) -> quarantineThreatFile(threat))
-                .setNegativeButton("DELETE", (d, w) -> confirmThreatDeletion(threat))
-                .setNeutralButton("KEEP FILE", null)
-                .show();
+    private void showThreatFileActions(DeviceFileScanResult result,
+                                          DeviceFileThreat threat) {
+        if (threat == null) return;
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(16), dp(12), dp(16), dp(18));
+        root.setBackground(PAITheme.createTechBackground());
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = createText("‹", 34, CYAN, true);
+        header.addView(back, new LinearLayout.LayoutParams(dp(44), dp(48)));
+        back.setOnClickListener(v -> showThreatActions(result));
+        header.addView(createText("DETECTED FILE", 16, WHITE, true));
+        root.addView(header);
+
+        TextView details = createText(
+                "FILE: " + threat.name + "\n\nDETECTION SOURCE: " + threat.source
+                        + "\n\nChoose what P AI should do. Quarantine attempts to move only this file into a PAI_Quarantine folder in the selected storage location. If the storage provider does not support moving files, the file will remain untouched.",
+                12, WHITE, false);
+        details.setPadding(dp(14), dp(16), dp(14), dp(16));
+        details.setBackground(roundedBackground(PANEL, 14, Color.rgb(220, 82, 78)));
+        LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(-1, -2);
+        detailParams.topMargin = dp(16);
+        root.addView(details, detailParams);
+
+        addAntivirusReportAction(root, "QUARANTINE FILE",
+                () -> quarantineThreatFile(result, threat));
+        addAntivirusReportAction(root, "DELETE FILE",
+                () -> confirmThreatDeletion(result, threat));
+        addAntivirusReportAction(root, "KEEP FILE UNCHANGED",
+                () -> showThreatActions(result));
+        setContentView(root);
     }
 
-    private void quarantineThreatFile(DeviceFileThreat threat) {
+    private void quarantineThreatFile(DeviceFileScanResult result,
+                                     DeviceFileThreat threat) {
         new Thread(() -> {
             String outcome;
             try {
@@ -5522,31 +5586,85 @@ public class MainActivity extends FragmentActivity {
                 Uri moved = DocumentsContract.moveDocument(getContentResolver(),
                         threat.fileUri, threat.parentUri, quarantineFolder);
                 outcome = moved == null
-                        ? "P AI could not move the file. It has been left in its original location."
-                        : "QUARANTINED: " + threat.name
-                        + "\nThe file was moved into PAI_Quarantine.";
+                        ? "QUARANTINE NOT COMPLETED\n\nP AI could not move the file. It has been left in its original location."
+                        : "QUARANTINED\n\n" + threat.name
+                        + "\n\nThe file was moved into PAI_Quarantine.";
             } catch (Exception exception) {
                 Log.w("PAI_ANTIVIRUS", "Quarantine operation was not supported or failed.", exception);
-                outcome = "QUARANTINE NOT COMPLETED\nThe file has not been intentionally deleted. "
+                outcome = "QUARANTINE NOT COMPLETED\n\nThe file has not been intentionally deleted. "
                         + "Your storage provider may not support secure file moves. You can try Delete "
                         + "or leave the file untouched.";
             }
             final String message = outcome;
-            runOnUiThread(() -> showInformationDialog("P AI QUARANTINE RESULT", message));
+            runOnUiThread(() -> showAntivirusOperationResult(result,
+                    "P AI QUARANTINE RESULT", message));
         }, "PAI-Threat-Quarantine").start();
     }
 
-    private void confirmThreatDeletion(DeviceFileThreat threat) {
-        new AlertDialog.Builder(this)
-                .setTitle("DELETE CONFIRMED MALWARE?")
-                .setMessage("Permanently delete this detected file?\n\n" + threat.name
-                        + "\n\nThis may not be reversible.")
-                .setPositiveButton("DELETE FILE", (d, w) -> deleteThreatFile(threat))
-                .setNegativeButton("CANCEL", null)
-                .show();
+    private void showAntivirusOperationResult(DeviceFileScanResult result,
+                                              String title, String message) {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(16), dp(12), dp(16), dp(18));
+        root.setBackground(PAITheme.createTechBackground());
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = createText("‹", 34, CYAN, true);
+        header.addView(back, new LinearLayout.LayoutParams(dp(44), dp(48)));
+        back.setOnClickListener(v -> showDeviceFileScanReport(result));
+        header.addView(createText(title, 15, WHITE, true));
+        root.addView(header);
+
+        TextView outcome = createText(message, 12, WHITE, false);
+        outcome.setPadding(dp(14), dp(16), dp(14), dp(16));
+        outcome.setBackground(roundedBackground(PANEL, 14, CYAN));
+        LinearLayout.LayoutParams outcomeParams = new LinearLayout.LayoutParams(-1, -2);
+        outcomeParams.topMargin = dp(16);
+        root.addView(outcome, outcomeParams);
+        addAntivirusReportAction(root, "RETURN TO SCAN REPORT",
+                () -> showDeviceFileScanReport(result));
+        if (result != null && !result.threats.isEmpty()) {
+            addAntivirusReportAction(root, "REVIEW REMAINING THREATS",
+                    () -> showThreatActions(result));
+        }
+        setContentView(root);
     }
 
-    private void deleteThreatFile(DeviceFileThreat threat) {
+    private void confirmThreatDeletion(DeviceFileScanResult result,
+                                       DeviceFileThreat threat) {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(16), dp(12), dp(16), dp(18));
+        root.setBackground(PAITheme.createTechBackground());
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = createText("‹", 34, CYAN, true);
+        header.addView(back, new LinearLayout.LayoutParams(dp(44), dp(48)));
+        back.setOnClickListener(v -> showThreatFileActions(result, threat));
+        header.addView(createText("CONFIRM DELETION", 16, WHITE, true));
+        root.addView(header);
+
+        TextView warning = createText(
+                "You are about to permanently delete this detected file. This action may not be reversible.\n\n"
+                        + threat.name + "\n\nP AI will delete only this selected file after you confirm.",
+                12, WHITE, false);
+        warning.setPadding(dp(14), dp(16), dp(14), dp(16));
+        warning.setBackground(roundedBackground(PANEL, 14, Color.rgb(220, 82, 78)));
+        LinearLayout.LayoutParams warningParams = new LinearLayout.LayoutParams(-1, -2);
+        warningParams.topMargin = dp(16);
+        root.addView(warning, warningParams);
+
+        addAntivirusReportAction(root, "CONFIRM — DELETE THIS FILE",
+                () -> deleteThreatFile(result, threat));
+        addAntivirusReportAction(root, "CANCEL — KEEP FILE",
+                () -> showThreatFileActions(result, threat));
+        setContentView(root);
+    }
+
+    private void deleteThreatFile(DeviceFileScanResult result,
+                                 DeviceFileThreat threat) {
         new Thread(() -> {
             boolean deleted = false;
             try {
@@ -5556,8 +5674,9 @@ public class MainActivity extends FragmentActivity {
                 Log.w("PAI_ANTIVIRUS", "User-approved threat deletion failed.", exception);
             }
             final boolean success = deleted;
-            runOnUiThread(() -> showInformationDialog("P AI THREAT REMOVAL",
-                    success ? "THREAT FILE DELETED\n" + threat.name
+            runOnUiThread(() -> showAntivirusOperationResult(result,
+                    "P AI THREAT REMOVAL",
+                    success ? "THREAT FILE DELETED\n\n" + threat.name
                             : "P AI could not delete this file. It remains in its original location."));
         }, "PAI-Threat-Delete").start();
     }
