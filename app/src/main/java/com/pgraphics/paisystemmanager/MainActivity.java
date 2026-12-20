@@ -5133,13 +5133,33 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void openDeviceFileScanPicker() {
+        String saved = getSharedPreferences("pai_antivirus", MODE_PRIVATE)
+                .getString("shared_storage_tree_uri", null);
+        if (saved != null) {
+            Uri savedUri = Uri.parse(saved);
+            boolean permissionValid = false;
+            for (android.content.UriPermission permission
+                    : getContentResolver().getPersistedUriPermissions()) {
+                if (savedUri.equals(permission.getUri())
+                        && permission.isReadPermission()) {
+                    permissionValid = true;
+                    break;
+                }
+            }
+            if (permissionValid) {
+                startDeviceFileScan(savedUri);
+                return;
+            }
+            getSharedPreferences("pai_antivirus", MODE_PRIVATE).edit()
+                    .remove("shared_storage_tree_uri").apply();
+        }
         Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
                 | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         try {
             startActivityForResult(picker, REQUEST_DEVICE_FILE_SCAN);
         } catch (Exception exception) {
-            showMessage("Android could not open the folder picker.");
+            showMessage("Android could not open the folder access screen.");
         }
     }
 
@@ -5148,10 +5168,16 @@ public class MainActivity extends FragmentActivity {
         int grantedFlags = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
         try {
             getContentResolver().takePersistableUriPermission(treeUri, grantedFlags);
+            getSharedPreferences("pai_antivirus", MODE_PRIVATE).edit()
+                    .putString("shared_storage_tree_uri", treeUri.toString()).apply();
         } catch (Exception exception) {
             android.util.Log.w("PAI_DEVICE_SCAN",
                     "Could not persist folder access; using the temporary permission.", exception);
         }
+        startDeviceFileScan(treeUri);
+    }
+
+    private void startDeviceFileScan(Uri treeUri) {
         String scanMode = pendingDeviceScanMode;
         pendingDeviceScanMode = "DEEP";
         showAntivirusScanningDialog();
@@ -5163,6 +5189,7 @@ public class MainActivity extends FragmentActivity {
                 android.util.Log.e("PAI_DEVICE_SCAN", "Selected-folder antivirus scan failed.",
                         scanError);
                 result = new DeviceFileScanResult();
+                result.scanMode = "QUICK".equals(scanMode) ? "Quick scan" : "Deep scan";
                 result.inaccessibleFolders++;
             }
             DeviceFileScanResult completed = result;
