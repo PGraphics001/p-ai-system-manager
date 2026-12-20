@@ -102,6 +102,7 @@ public class MainActivity extends FragmentActivity {
     private AuthSessionManager sessionManager;
     private AlertDialog activeAntivirusScanDialog;
     private ObjectAnimator activeAntivirusScanAnimator;
+    private TextView activeAntivirusScanStatus;
     private boolean signingOut = false;
     private boolean startupFailed = false;
     private String startupFailureDetails = "";
@@ -196,6 +197,10 @@ public class MainActivity extends FragmentActivity {
             this.treeUri = file.treeUri;
             this.source = source;
         }
+    }
+
+    private interface DeviceScanProgressListener {
+        void onProgress(int filesHashed, int foldersVisited, long bytesHashed);
     }
 
     private static class DeviceFileScanResult {
@@ -2945,15 +2950,18 @@ public class MainActivity extends FragmentActivity {
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-1, -2);
         titleParams.topMargin = dp(20);
         root.addView(title, titleParams);
-        TextView status = createText("Inspecting the selected shared-storage location and calculating SHA-256 fingerprints. Keep P AI open until the scan finishes.", 12, MUTED, false);
-        status.setGravity(Gravity.CENTER);
+        activeAntivirusScanStatus = createText(
+                "Preparing the selected shared-storage location...",
+                12, MUTED, false);
+        activeAntivirusScanStatus.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(-1, -2);
         statusParams.topMargin = dp(12);
-        root.addView(status, statusParams);
+        root.addView(activeAntivirusScanStatus, statusParams);
         setContentView(root);
     }
 
     private void dismissAntivirusScanningDialog() {
+        activeAntivirusScanStatus = null;
         if (activeAntivirusScanAnimator != null) {
             activeAntivirusScanAnimator.cancel();
             activeAntivirusScanAnimator = null;
@@ -5188,7 +5196,13 @@ public class MainActivity extends FragmentActivity {
         new Thread(() -> {
             DeviceFileScanResult result;
             try {
-                result = scanSelectedDeviceFolder(treeUri, scanMode);
+                result = scanSelectedDeviceFolder(treeUri, scanMode,
+                        (files, folders, bytes) -> {
+                            if (files % 10 == 0 || files == 1) {
+                                runOnUiThread(() -> updateAntivirusScanProgress(
+                                        files, folders, bytes));
+                            }
+                        });
             } catch (Exception scanError) {
                 android.util.Log.e("PAI_DEVICE_SCAN", "Selected-folder antivirus scan failed.",
                         scanError);
@@ -5204,7 +5218,17 @@ public class MainActivity extends FragmentActivity {
         }, "PAI-Device-File-Scan").start();
     }
 
-    private DeviceFileScanResult scanSelectedDeviceFolder(Uri treeUri, String scanMode) {
+    private void updateAntivirusScanProgress(int files, int folders, long bytes) {
+        if (activeAntivirusScanStatus == null || isFinishing() || isDestroyed()) return;
+        activeAntivirusScanStatus.setText(
+                "Files fingerprinted: " + files
+                        + "\nFolders visited: " + folders
+                        + "\nData read: " + formatStorage(bytes)
+                        + "\n\nScanning accessible files. Keep P AI open.");
+    }
+
+    private DeviceFileScanResult scanSelectedDeviceFolder(
+            Uri treeUri, String scanMode, DeviceScanProgressListener progressListener) {
         DeviceFileScanResult result = new DeviceFileScanResult();
         result.scanMode = "QUICK".equals(scanMode) ? "Quick scan" : "Deep scan";
         ArrayDeque<StorageScanNode> pending = new ArrayDeque<>();
@@ -5268,6 +5292,10 @@ public class MainActivity extends FragmentActivity {
                                 continue;
                             }
                             result.foldersFound++;
+                            if (progressListener != null && result.foldersFound % 5 == 0) {
+                                progressListener.onProgress(result.filesHashed,
+                                        result.foldersFound, result.bytesHashed);
+                            }
                             if (childId != null && visited.add(childId)) {
                                 Uri childUri = DocumentsContract.buildDocumentUriUsingTree(
                                         treeUri, childId);
@@ -5354,6 +5382,10 @@ public class MainActivity extends FragmentActivity {
                                         fileUri, DocumentsContract.buildDocumentUriUsingTree(
                                                 treeUri, parentId), treeUri));
                             }
+                            if (progressListener != null) {
+                                progressListener.onProgress(result.filesHashed,
+                                        result.foldersFound, result.bytesHashed);
+                            }
                         } catch (Exception fileException) {
                             result.unreadableFiles++;
                             android.util.Log.w("PAI_DEVICE_SCAN",
@@ -5366,6 +5398,10 @@ public class MainActivity extends FragmentActivity {
                 android.util.Log.w("PAI_DEVICE_SCAN",
                         "A selected folder could not be read.", folderException);
             }
+        }
+        if (progressListener != null) {
+            progressListener.onProgress(result.filesHashed,
+                    result.foldersFound, result.bytesHashed);
         }
         return result;
     }
