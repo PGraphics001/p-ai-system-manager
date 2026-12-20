@@ -5273,9 +5273,29 @@ public class MainActivity extends FragmentActivity {
         result.scanMode = "QUICK".equals(scanMode) ? "Quick scan" : "Deep scan";
         ArrayDeque<StorageScanNode> pending = new ArrayDeque<>();
         Set<String> visited = new HashSet<>();
+        boolean quickScanRootIsCommonFolder = false;
         try {
             String rootId = DocumentsContract.getTreeDocumentId(treeUri);
             Uri rootUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId);
+            if ("QUICK".equals(scanMode)) {
+                try (Cursor rootCursor = getContentResolver().query(
+                        rootUri,
+                        new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME},
+                        null, null, null)) {
+                    if (rootCursor != null && rootCursor.moveToFirst()) {
+                        int rootNameColumn = rootCursor.getColumnIndex(
+                                DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+                        if (rootNameColumn >= 0) {
+                            quickScanRootIsCommonFolder = isQuickScanFolder(
+                                    rootCursor.getString(rootNameColumn));
+                        }
+                    }
+                } catch (Exception metadataError) {
+                    android.util.Log.w("PAI_DEVICE_SCAN",
+                            "Could not identify the selected folder name for quick-scan scope.",
+                            metadataError);
+                }
+            }
             pending.add(new StorageScanNode(rootUri, 0));
             visited.add(rootId);
         } catch (Exception exception) {
@@ -5328,6 +5348,7 @@ public class MainActivity extends FragmentActivity {
                                 ? Math.max(0L, cursor.getLong(sizeCol)) : -1L;
                         if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
                             if (node.depth == 0 && "QUICK".equals(scanMode)
+                                    && !quickScanRootIsCommonFolder
                                     && !isQuickScanFolder(name)) {
                                 continue;
                             }
