@@ -5534,8 +5534,16 @@ public class MainActivity extends FragmentActivity {
             addAntivirusReportAction(root, "REVIEW DETECTED THREATS (" + result.threats.size() + ")",
                     () -> showThreatActions(result));
         }
-        addAntivirusReportAction(root, "CHECK ONLINE (MAX 5 HASHES)",
-                () -> confirmOnlineThreatLookup(result));
+        if (!result.onlineCandidates.isEmpty()) {
+            addAntivirusReportAction(root, "CHECK ONLINE (MAX 5 HASHES)",
+                    () -> confirmOnlineThreatLookup(result));
+        } else {
+            TextView noOnlineCheck = createText(
+                    "ONLINE CHECK UNAVAILABLE — No files were fingerprinted in this scan.",
+                    10, MUTED, false);
+            noOnlineCheck.setPadding(dp(10), dp(9), dp(10), dp(9));
+            root.addView(noOnlineCheck);
+        }
         addAntivirusReportAction(root, "SCAN ANOTHER LOCATION", () -> {
             pendingDeviceScanMode = result.scanMode.startsWith("Quick") ? "QUICK" : "DEEP";
             openDeviceFileScanPicker(true);
