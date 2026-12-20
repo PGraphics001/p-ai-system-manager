@@ -5674,11 +5674,44 @@ public class MainActivity extends FragmentActivity {
         root.addView(details, detailParams);
 
         addAntivirusReportAction(root, "QUARANTINE FILE",
-                () -> quarantineThreatFile(result, threat));
+                () -> confirmThreatQuarantine(result, threat));
         addAntivirusReportAction(root, "DELETE FILE",
                 () -> confirmThreatDeletion(result, threat));
         addAntivirusReportAction(root, "KEEP FILE UNCHANGED",
                 () -> showThreatActions(result));
+        setContentView(root);
+    }
+
+    private void confirmThreatQuarantine(DeviceFileScanResult result,
+                                         DeviceFileThreat threat) {
+        if (result == null || threat == null) return;
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(16), dp(12), dp(16), dp(18));
+        root.setBackground(PAITheme.createTechBackground());
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = createText("‹", 34, CYAN, true);
+        header.addView(back, new LinearLayout.LayoutParams(dp(44), dp(48)));
+        back.setOnClickListener(v -> showThreatFileActions(result, threat));
+        header.addView(createText("CONFIRM QUARANTINE", 16, WHITE, true));
+        root.addView(header);
+
+        TextView warning = createText(
+                "P AI is about to move this file into a PAI_Quarantine folder in the selected storage location. The file will be moved only after you confirm. If Android or the storage provider refuses the move, P AI will report the failure and will not intentionally delete the original file.\\n\\n"
+                        + threat.name,
+                12, WHITE, false);
+        warning.setPadding(dp(14), dp(16), dp(14), dp(16));
+        warning.setBackground(roundedBackground(PANEL, 14, CYAN));
+        LinearLayout.LayoutParams warningParams = new LinearLayout.LayoutParams(-1, -2);
+        warningParams.topMargin = dp(16);
+        root.addView(warning, warningParams);
+
+        addAntivirusReportAction(root, "CONFIRM — MOVE TO QUARANTINE",
+                () -> quarantineThreatFile(result, threat));
+        addAntivirusReportAction(root, "CANCEL — KEEP FILE",
+                () -> showThreatFileActions(result, threat));
         setContentView(root);
     }
 
