@@ -5699,7 +5699,7 @@ public class MainActivity extends FragmentActivity {
         root.addView(header);
 
         TextView warning = createText(
-                "P AI is about to move this file into a PAI_Quarantine folder in the selected storage location. The file will be moved only after you confirm. If Android or the storage provider refuses the move, P AI will report the failure and will not intentionally delete the original file.\\n\\n"
+                "P AI is about to move this file into a PAI_Quarantine folder in the selected storage location. The file will be moved only after you confirm. If Android or the storage provider refuses the move, P AI will report the failure and will not intentionally delete the original file.\n\n"
                         + threat.name,
                 12, WHITE, false);
         warning.setPadding(dp(14), dp(16), dp(14), dp(16));
