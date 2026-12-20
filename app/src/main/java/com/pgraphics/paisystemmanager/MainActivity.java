@@ -5367,11 +5367,15 @@ public class MainActivity extends FragmentActivity {
                             byte[] buffer = new byte[32768];
                             long fileBytes = 0L;
                             int read;
+                            boolean fileSizeLimitExceeded = false;
                             while (!antivirusScanCancellationRequested
                                     && (read = input.read(buffer)) != -1) {
                                 fileBytes += read;
-                                if (fileBytes > MAX_DEVICE_SCAN_FILE_BYTES
-                                        || result.bytesHashed + fileBytes > MAX_DEVICE_SCAN_BYTES) {
+                                if (fileBytes > MAX_DEVICE_SCAN_FILE_BYTES) {
+                                    fileSizeLimitExceeded = true;
+                                    break;
+                                }
+                                if (result.bytesHashed + fileBytes > MAX_DEVICE_SCAN_BYTES) {
                                     result.byteLimitReached = true;
                                     break;
                                 }
@@ -5381,16 +5385,14 @@ public class MainActivity extends FragmentActivity {
                                 result.cancelled = true;
                                 break;
                             }
-                            if (result.byteLimitReached && fileBytes > MAX_DEVICE_SCAN_FILE_BYTES) {
+                            if (fileSizeLimitExceeded) {
                                 result.oversizedFiles++;
-                                // Stop the scan when a provider reports no size and the stream
-                                // exceeds the per-file cap. This prevents repeated oversized
-                                // files from consuming unbounded scan time.
+                                // Stop when a provider reports no size and the stream exceeds
+                                // the per-file cap, without misreporting the total scan cap.
                                 pending.clear();
                                 break;
                             }
-                            if (result.byteLimitReached
-                                    && result.bytesHashed + fileBytes > MAX_DEVICE_SCAN_BYTES) {
+                            if (result.byteLimitReached) {
                                 result.unreadableFiles++;
                                 pending.clear();
                                 break;
