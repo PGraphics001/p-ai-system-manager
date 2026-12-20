@@ -1003,7 +1003,7 @@ public class MainActivity extends FragmentActivity {
         brandStack.addView(subtitle);
         topBar.addView(brandStack, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView version = createText("SECURE", 9, Color.rgb(91, 224, 180), true);
+        TextView version = createText("MANUAL", 9, CYAN, true);
         version.setPadding(dp(9), dp(6), dp(9), dp(6));
         version.setBackground(roundedBackground(Color.rgb(10, 56, 57), 20,
                 Color.rgb(48, 180, 145)));
