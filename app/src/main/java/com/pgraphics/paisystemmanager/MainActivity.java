@@ -5719,6 +5719,7 @@ public class MainActivity extends FragmentActivity {
                                      DeviceFileThreat threat) {
         new Thread(() -> {
             String outcome;
+            boolean quarantined = false;
             try {
                 Uri quarantineFolder = DocumentsContract.createDocument(
                         getContentResolver(), threat.parentUri,
@@ -5728,7 +5729,8 @@ public class MainActivity extends FragmentActivity {
                 }
                 Uri moved = DocumentsContract.moveDocument(getContentResolver(),
                         threat.fileUri, threat.parentUri, quarantineFolder);
-                outcome = moved == null
+                quarantined = moved != null;
+                outcome = !quarantined
                         ? "QUARANTINE NOT COMPLETED\n\nP AI could not move the file. It has been left in its original location."
                         : "QUARANTINED\n\n" + threat.name
                         + "\n\nThe file was moved into PAI_Quarantine.";
@@ -5739,8 +5741,11 @@ public class MainActivity extends FragmentActivity {
                         + "or leave the file untouched.";
             }
             final String message = outcome;
-            runOnUiThread(() -> showAntivirusOperationResult(result,
-                    "P AI QUARANTINE RESULT", message));
+            final boolean success = quarantined;
+            runOnUiThread(() -> {
+                if (success && result != null) result.threats.remove(threat);
+                showAntivirusOperationResult(result, "P AI QUARANTINE RESULT", message);
+            });
         }, "PAI-Threat-Quarantine").start();
     }
 
@@ -5817,10 +5822,13 @@ public class MainActivity extends FragmentActivity {
                 Log.w("PAI_ANTIVIRUS", "User-approved threat deletion failed.", exception);
             }
             final boolean success = deleted;
-            runOnUiThread(() -> showAntivirusOperationResult(result,
-                    "P AI THREAT REMOVAL",
-                    success ? "THREAT FILE DELETED\n\n" + threat.name
-                            : "P AI could not delete this file. It remains in its original location."));
+            runOnUiThread(() -> {
+                if (success && result != null) result.threats.remove(threat);
+                showAntivirusOperationResult(result,
+                        "P AI THREAT REMOVAL",
+                        success ? "THREAT FILE DELETED\n\n" + threat.name
+                                : "P AI could not delete this file. It remains in its original location.");
+            });
         }, "PAI-Threat-Delete").start();
     }
 
