@@ -5396,25 +5396,59 @@ public class MainActivity extends FragmentActivity {
         report.append("\n\nDETECTION LIMITS: The local catalogue currently contains the harmless EICAR test pattern only. Online checking is optional and checks at most ")
                 .append(MAX_ONLINE_LOOKUPS_PER_SCAN)
                 .append(" selected file fingerprints per scan. Only SHA-256 hashes are sent; file contents and file names are not uploaded. A no-match result is UNKNOWN, not certified clean. No files were changed, deleted, installed or uploaded. Android-protected app data and system areas are outside this scan.");
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(result.threats.isEmpty()
-                        ? "P AI DEVICE FILE SCAN" : "⚠ THREAT DETECTED")
-                .setMessage(result.threats.isEmpty() ? report.toString()
-                        : "P AI SECURITY ALERT\n\n"
-                        + result.threats.size() + " file(s) matched confirmed malware signatures. "
-                        + "Your selected folder contains a confirmed threat.\n\n"
-                        + "Review the detected file(s) and choose quarantine, delete, or keep. "
-                        + "P AI will not change any file without your confirmation.\n\n"
-                        + report)
-                .setPositiveButton(result.threats.isEmpty() ? "Done" : "REVIEW THREATS",
-                        (d, w) -> { if (!result.threats.isEmpty()) showThreatActions(result); })
-                .setNeutralButton("Check online (max 5)",
-                        (created, which) -> confirmOnlineThreatLookup(result))
-                .setNegativeButton("Scan another folder",
-                        (created, which) -> openDeviceFileScanPicker())
-                .create();
-        dialog.show();
-        PAITheme.styleDialog(dialog, false);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(16), dp(12), dp(16), dp(18));
+        root.setBackground(PAITheme.createTechBackground());
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = createText("‹", 34, CYAN, true);
+        top.addView(back, new LinearLayout.LayoutParams(dp(44), dp(48)));
+        back.setOnClickListener(v -> showSecurityCenter());
+        top.addView(createText("P AI SCAN REPORT", 16, WHITE, true));
+        root.addView(top);
+        TextView verdict = createText(result.threats.isEmpty()
+                ? "SCAN FINISHED — NO KNOWN MATCHES"
+                : "SECURITY ALERT — THREAT MATCH FOUND", 13,
+                result.threats.isEmpty() ? CYAN : Color.rgb(255, 110, 100), true);
+        verdict.setPadding(dp(12), dp(12), dp(12), dp(12));
+        verdict.setBackground(roundedBackground(PANEL, 14, result.threats.isEmpty() ? CYAN : Color.rgb(255, 110, 100)));
+        LinearLayout.LayoutParams verdictParams = new LinearLayout.LayoutParams(-1, -2);
+        verdictParams.topMargin = dp(10);
+        root.addView(verdict, verdictParams);
+        ScrollView reportScroll = new ScrollView(this);
+        TextView reportText = createText(report.toString(), 11, WHITE, false);
+        reportText.setPadding(dp(12), dp(14), dp(12), dp(14));
+        reportText.setBackground(roundedBackground(PANEL, 14, Color.rgb(30, 65, 92)));
+        reportScroll.addView(reportText);
+        LinearLayout.LayoutParams reportParams = new LinearLayout.LayoutParams(-1, 0, 1f);
+        reportParams.topMargin = dp(12);
+        root.addView(reportScroll, reportParams);
+        if (!result.threats.isEmpty()) {
+            addAntivirusReportAction(root, "REVIEW DETECTED THREATS (" + result.threats.size() + ")",
+                    () -> showThreatActions(result));
+        }
+        addAntivirusReportAction(root, "CHECK ONLINE (MAX 5 HASHES)",
+                () -> confirmOnlineThreatLookup(result));
+        addAntivirusReportAction(root, "SCAN ANOTHER LOCATION", () -> {
+            pendingDeviceScanMode = "QUICK".equals(result.scanMode.startsWith("Quick") ? "QUICK" : "DEEP")
+                    ? "QUICK" : "DEEP";
+            openDeviceFileScanPicker();
+        });
+        setContentView(root);
+    }
+
+    private void addAntivirusReportAction(LinearLayout parent, String label, Runnable action) {
+        TextView button = createText(label, 12, WHITE, true);
+        button.setGravity(Gravity.CENTER);
+        button.setPadding(dp(12), dp(13), dp(12), dp(13));
+        button.setBackground(roundedBackground(Color.rgb(8, 43, 78), 13, CYAN));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(9);
+        parent.addView(button, params);
+        button.setClickable(true);
+        button.setFocusable(true);
+        button.setOnClickListener(v -> action.run());
     }
 
     private void showThreatActions(DeviceFileScanResult result) {
