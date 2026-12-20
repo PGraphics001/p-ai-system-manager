@@ -5175,7 +5175,8 @@ public class MainActivity extends FragmentActivity {
             for (android.content.UriPermission permission
                     : getContentResolver().getPersistedUriPermissions()) {
                 if (savedUri.equals(permission.getUri())
-                        && permission.isReadPermission()) {
+                        && permission.isReadPermission()
+                        && permission.isWritePermission()) {
                     permissionValid = true;
                     break;
                 }
@@ -5189,6 +5190,7 @@ public class MainActivity extends FragmentActivity {
         }
         Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         try {
             startActivityForResult(picker, REQUEST_DEVICE_FILE_SCAN);
@@ -5199,7 +5201,17 @@ public class MainActivity extends FragmentActivity {
 
     private void startDeviceFileScan(Intent data) {
         Uri treeUri = data.getData();
-        int grantedFlags = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
+        if (treeUri == null) {
+            showMessage("No folder was selected. Please choose a folder and try again.");
+            return;
+        }
+        int grantedFlags = data.getFlags()
+                & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        if ((grantedFlags & Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) {
+            showMessage("P AI did not receive permission to read this folder. Please select it again.");
+            return;
+        }
+        boolean writeGranted = (grantedFlags & Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0;
         try {
             getContentResolver().takePersistableUriPermission(treeUri, grantedFlags);
             getSharedPreferences("pai_antivirus", MODE_PRIVATE).edit()
@@ -5207,6 +5219,9 @@ public class MainActivity extends FragmentActivity {
         } catch (Exception exception) {
             android.util.Log.w("PAI_DEVICE_SCAN",
                     "Could not persist folder access; using the temporary permission.", exception);
+        }
+        if (!writeGranted) {
+            showMessage("Folder access is read-only. Scanning is available, but quarantine and deletion may require granting write access.");
         }
         startDeviceFileScan(treeUri);
     }
