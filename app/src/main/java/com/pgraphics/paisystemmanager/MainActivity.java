@@ -966,10 +966,11 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void showSecurityCenter() {
+        deviceManagerOpen = true;
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(12), dp(10), dp(12), dp(12));
-        root.setBackground(roundedBackground(PANEL, 22, CYAN));
+        root.setPadding(dp(14), dp(12), dp(14), dp(12));
+        root.setBackground(PAITheme.createTechBackground());
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -981,6 +982,10 @@ public class MainActivity extends FragmentActivity {
         LinearLayout topBar = new LinearLayout(this);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
+        TextView back = createText("‹", 34, CYAN, true);
+        back.setGravity(Gravity.CENTER);
+        topBar.addView(back, new LinearLayout.LayoutParams(dp(42), dp(44)));
+        back.setOnClickListener(view -> returnToDashboard());
         TextView miniShield = createText("🛡️", 24, CYAN, true);
         topBar.addView(miniShield, new LinearLayout.LayoutParams(dp(38), dp(38)));
         LinearLayout brandStack = new LinearLayout(this);
@@ -1034,17 +1039,6 @@ public class MainActivity extends FragmentActivity {
         hero.addView(state, stateParams);
         content.addView(hero, heroParams);
 
-        ObjectAnimator pulseX = ObjectAnimator.ofFloat(shield, View.SCALE_X,
-                1f, 1.07f, 1f);
-        ObjectAnimator pulseY = ObjectAnimator.ofFloat(shield, View.SCALE_Y,
-                1f, 1.07f, 1f);
-        pulseX.setDuration(1650L);
-        pulseY.setDuration(1650L);
-        pulseX.setRepeatCount(ValueAnimator.INFINITE);
-        pulseY.setRepeatCount(ValueAnimator.INFINITE);
-        pulseX.start();
-        pulseY.start();
-
         LinearLayout scanCard = new LinearLayout(this);
         scanCard.setOrientation(LinearLayout.HORIZONTAL);
         scanCard.setGravity(Gravity.CENTER_VERTICAL);
@@ -1071,11 +1065,7 @@ public class MainActivity extends FragmentActivity {
         content.addView(scanCard, scanCardParams);
         scanCard.setClickable(true);
         scanCard.setFocusable(true);
-        scanCard.setOnClickListener(view -> {
-            pulseX.cancel();
-            pulseY.cancel();
-            openDeviceFileScanPicker();
-        });
+        scanCard.setOnClickListener(view -> openDeviceFileScanPicker());
 
         TextView toolsTitle = createText("SECURITY TOOLKIT", 12, WHITE, true);
         LinearLayout.LayoutParams toolsTitleParams = new LinearLayout.LayoutParams(
@@ -1136,18 +1126,8 @@ public class MainActivity extends FragmentActivity {
         content.addView(note);
 
         root.addView(scroll, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(510)));
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setView(root)
-                .setNegativeButton("CLOSE", null)
-                .create();
-        dialog.setOnDismissListener(ignored -> {
-            pulseX.cancel();
-            pulseY.cancel();
-        });
-        dialog.show();
-        PAITheme.styleDialog(dialog, false);
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        setContentView(root);
     }
 
     private LinearLayout.LayoutParams securityToolWeight() {
