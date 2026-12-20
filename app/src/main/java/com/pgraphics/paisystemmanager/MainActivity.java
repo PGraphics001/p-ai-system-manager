@@ -39,6 +39,8 @@ import android.util.Log;
 
 import java.text.DecimalFormat;
 import java.io.InputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.security.MessageDigest;
@@ -111,6 +113,7 @@ public class MainActivity extends FragmentActivity {
     private static final int REQUEST_STORAGE_TREE = 2104;
     private static final int REQUEST_APK_INSPECTION = 2105;
     private static final int REQUEST_DEVICE_FILE_SCAN = 2106;
+    private String pendingAntivirusScanMode = null;
     private static final int REQUEST_JUNK_CLEANER_TREE = 2107;
     private static final int MAX_JUNK_SCAN_DOCUMENTS = 6000;
     private static final int MAX_JUNK_CANDIDATES = 250;
@@ -168,14 +171,21 @@ public class MainActivity extends FragmentActivity {
         final Uri fileUri;
         final Uri parentUri;
         final Uri treeUri;
+        final String filePath;
 
         DeviceFileFingerprint(String name, String sha256, Uri fileUri,
                               Uri parentUri, Uri treeUri) {
+            this(name, sha256, fileUri, parentUri, treeUri, null);
+        }
+
+        DeviceFileFingerprint(String name, String sha256, Uri fileUri,
+                              Uri parentUri, Uri treeUri, String filePath) {
             this.name = name;
             this.sha256 = sha256;
             this.fileUri = fileUri;
             this.parentUri = parentUri;
             this.treeUri = treeUri;
+            this.filePath = filePath;
         }
     }
 
@@ -186,6 +196,7 @@ public class MainActivity extends FragmentActivity {
         final Uri parentUri;
         final Uri treeUri;
         final String source;
+        final String filePath;
 
         DeviceFileThreat(DeviceFileFingerprint file, String source) {
             this.name = file.name;
@@ -194,12 +205,15 @@ public class MainActivity extends FragmentActivity {
             this.parentUri = file.parentUri;
             this.treeUri = file.treeUri;
             this.source = source;
+            this.filePath = file.filePath;
         }
     }
 
     private static class DeviceFileScanResult {
+        String scanMode = "Selected folder";
         int filesFound;
         int filesHashed;
+        int protectedPathsSkipped;
         int foldersFound;
         int unreadableFiles;
         int inaccessibleFolders;
@@ -247,6 +261,12 @@ public class MainActivity extends FragmentActivity {
 
         try {
             updateDeviceInformation();
+            if (pendingAntivirusScanMode != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    && Environment.isExternalStorageManager()) {
+                String mode = pendingAntivirusScanMode;
+                pendingAntivirusScanMode = null;
+                startAccessibleStorageScan(mode);
+            }
         } catch (Throwable error) {
             showStartupFailure(error, "MainActivity.onResume");
         }
@@ -1065,7 +1085,7 @@ public class MainActivity extends FragmentActivity {
         content.addView(scanCard, scanCardParams);
         scanCard.setClickable(true);
         scanCard.setFocusable(true);
-        scanCard.setOnClickListener(view -> openDeviceFileScanPicker());
+        scanCard.setOnClickListener(view -> showAntivirusScanOptions());
 
         TextView toolsTitle = createText("SECURITY TOOLKIT", 12, WHITE, true);
         LinearLayout.LayoutParams toolsTitleParams = new LinearLayout.LayoutParams(
@@ -2927,54 +2947,31 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void showAntivirusScanningDialog() {
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setGravity(Gravity.CENTER_HORIZONTAL);
-        panel.setPadding(dp(22), dp(18), dp(22), dp(18));
-        panel.setBackground(roundedBackground(PANEL, 18, CYAN));
-
-        TextView radar = createText("🛡️", 62, CYAN, true);
-        radar.setGravity(Gravity.CENTER);
-        panel.addView(radar, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(110)));
-        ProgressBar progress = new ProgressBar(this, null,
-                android.R.attr.progressBarStyleHorizontal);
-        progress.setIndeterminate(true);
-        panel.addView(progress, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(5)));
-        TextView status = createText(
-                "Inspecting the folder you selected. P AI is reading files and calculating SHA-256 fingerprints.",
-                12, WHITE, false);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER);
+        root.setPadding(dp(24), dp(24), dp(24), dp(24));
+        root.setBackground(PAITheme.createTechBackground());
+        TextView shield = createText("🛡️", 64, CYAN, true);
+        shield.setGravity(Gravity.CENTER);
+        root.addView(shield, new LinearLayout.LayoutParams(-1, dp(112)));
+        root.addView(new ProgressBar(this));
+        TextView title = createText("P AI ANTIVIRUS SCANNING", 17, WHITE, true);
+        title.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-1, -2);
+        titleParams.topMargin = dp(20);
+        root.addView(title, titleParams);
+        TextView status = createText("Reading accessible shared-storage files and calculating SHA-256 fingerprints. Keep P AI open until the scan finishes.", 12, MUTED, false);
         status.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        statusParams.topMargin = dp(14);
-        panel.addView(status, statusParams);
-
-        activeAntivirusScanDialog = new AlertDialog.Builder(this)
-                .setTitle("P AI ANTIVIRUS SCAN")
-                .setView(panel)
-                .setCancelable(false)
-                .create();
-        activeAntivirusScanDialog.show();
-        PAITheme.styleDialog(activeAntivirusScanDialog, false);
-        activeAntivirusScanAnimator = ObjectAnimator.ofFloat(radar, View.ROTATION,
-                0f, 360f);
-        activeAntivirusScanAnimator.setDuration(1100L);
-        activeAntivirusScanAnimator.setRepeatCount(ValueAnimator.INFINITE);
-        activeAntivirusScanAnimator.setInterpolator(new LinearInterpolator());
-        activeAntivirusScanAnimator.start();
+        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(-1, -2);
+        statusParams.topMargin = dp(12);
+        root.addView(status, statusParams);
+        setContentView(root);
     }
 
     private void dismissAntivirusScanningDialog() {
-        if (activeAntivirusScanAnimator != null) {
-            activeAntivirusScanAnimator.cancel();
-            activeAntivirusScanAnimator = null;
-        }
-        if (activeAntivirusScanDialog != null) {
-            activeAntivirusScanDialog.dismiss();
-            activeAntivirusScanDialog = null;
-        }
+        activeAntivirusScanAnimator = null;
+        activeAntivirusScanDialog = null;
     }
 
     private void confirmClearOwnCache() {
@@ -5098,6 +5095,210 @@ public class MainActivity extends FragmentActivity {
      * This computes file fingerprints and coverage; it does not claim malware detection
      * until trusted threat definitions are integrated.
      */
+    private void showAntivirusScanOptions() {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(18), dp(16), dp(18), dp(20));
+        root.setBackground(PAITheme.createTechBackground());
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = createText("‹", 34, CYAN, true);
+        header.addView(back, new LinearLayout.LayoutParams(dp(44), dp(48)));
+        back.setOnClickListener(v -> showSecurityCenter());
+        header.addView(createText("P AI ANTIVIRUS", 17, WHITE, true));
+        root.addView(header);
+        TextView intro = createText("Choose a scan depth. Scanning is read-only; P AI asks before changing files.", 12, MUTED, false);
+        LinearLayout.LayoutParams introParams = new LinearLayout.LayoutParams(-1, -2);
+        introParams.topMargin = dp(14);
+        root.addView(intro, introParams);
+        addAntivirusModeCard(root, "⚡ QUICK SCAN", "Checks Downloads, Documents, DCIM, Pictures, Movies and Music.", "QUICK");
+        addAntivirusModeCard(root, "🔎 DEEP SCAN", "Checks a wider range of accessible shared storage. Android-protected app data and system areas remain excluded.", "DEEP");
+        TextView note = createText("Android requires one-time All files access approval. Android Settings opens only for that permission; scanning and results stay inside P AI.", 10, MUTED, false);
+        LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(-1, -2);
+        noteParams.topMargin = dp(16);
+        root.addView(note, noteParams);
+        setContentView(root);
+    }
+
+    private void addAntivirusModeCard(LinearLayout parent, String title, String description, String mode) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(16), dp(15), dp(16), dp(15));
+        card.setBackground(roundedBackground(Color.rgb(8, 43, 78), 17, CYAN));
+        card.addView(createText(title, 15, WHITE, true));
+        TextView detail = createText(description, 11, MUTED, false);
+        LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(-1, -2);
+        detailParams.topMargin = dp(7);
+        card.addView(detail, detailParams);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(14);
+        parent.addView(card, params);
+        card.setClickable(true);
+        card.setFocusable(true);
+        card.setOnClickListener(v -> requestAntivirusStorageAccess(mode));
+    }
+
+    private void requestAntivirusStorageAccess(String mode) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()) {
+            startAccessibleStorageScan(mode);
+            return;
+        }
+        pendingAntivirusScanMode = mode;
+        new AlertDialog.Builder(this)
+                .setTitle("ALLOW ALL FILES ACCESS")
+                .setMessage("P AI needs Android's special All files access permission to scan shared storage. This does not unlock other apps' private data or protected system files. You can revoke access later in Android Settings.")
+                .setPositiveButton("OPEN SETTINGS", (d, w) -> {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                Uri.parse("package:" + getPackageName())));
+                    } catch (Exception first) {
+                        try {
+                            startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                        } catch (Exception second) {
+                            pendingAntivirusScanMode = null;
+                            showMessage("Android could not open All files access settings.");
+                        }
+                    }
+                })
+                .setNegativeButton("CANCEL", (d, w) -> pendingAntivirusScanMode = null)
+                .show();
+    }
+
+    private void startAccessibleStorageScan(String mode) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
+            showMessage("All files access has not been granted. No scan was started.");
+            return;
+        }
+        showAntivirusScanningDialog();
+        new Thread(() -> {
+            DeviceFileScanResult result;
+            try {
+                result = scanAccessibleStorage(mode);
+            } catch (Exception error) {
+                Log.e("PAI_DEVICE_SCAN", "Accessible-storage scan failed.", error);
+                result = new DeviceFileScanResult();
+                result.scanMode = mode + " scan";
+                result.inaccessibleFolders++;
+            }
+            DeviceFileScanResult completed = result;
+            runOnUiThread(() -> {
+                dismissAntivirusScanningDialog();
+                showDeviceFileScanReport(completed);
+            });
+        }, "PAI-" + mode + "-Antivirus-Scan").start();
+    }
+
+    private DeviceFileScanResult scanAccessibleStorage(String mode) {
+        DeviceFileScanResult result = new DeviceFileScanResult();
+        result.scanMode = "QUICK".equals(mode) ? "Quick scan" : "Deep scan";
+        File storageRoot = Environment.getExternalStorageDirectory();
+        List<File> roots = new ArrayList<>();
+        if ("QUICK".equals(mode)) {
+            String[] names = {"Download", "Documents", "DCIM", "Pictures", "Movies", "Music"};
+            for (String name : names) {
+                File candidate = new File(storageRoot, name);
+                if (candidate.exists()) roots.add(candidate);
+            }
+        } else {
+            roots.add(storageRoot);
+        }
+        if (roots.isEmpty()) {
+            result.inaccessibleFolders++;
+            return result;
+        }
+        ArrayDeque<File> pending = new ArrayDeque<>();
+        Set<String> visited = new HashSet<>();
+        for (File root : roots) {
+            if (root.isDirectory() && root.canRead() && visited.add(root.getAbsolutePath())) pending.add(root);
+            else result.inaccessibleFolders++;
+        }
+        int documents = 0;
+        while (!pending.isEmpty()) {
+            File folder = pending.removeFirst();
+            result.foldersFound++;
+            File[] children = folder.listFiles();
+            if (children == null) {
+                result.inaccessibleFolders++;
+                continue;
+            }
+            for (File child : children) {
+                if (++documents > MAX_DEVICE_SCAN_DOCUMENTS) {
+                    result.documentLimitReached = true;
+                    pending.clear();
+                    break;
+                }
+                String path = child.getAbsolutePath();
+                if (child.isDirectory()) {
+                    String relative = path.substring(storageRoot.getAbsolutePath().length()).replace(File.separatorChar, '/');
+                    if (relative.equals("/Android/data") || relative.startsWith("/Android/data/")
+                            || relative.equals("/Android/obb") || relative.startsWith("/Android/obb/")
+                            || relative.equals("/Android/sandbox") || relative.startsWith("/Android/sandbox/")) {
+                        result.protectedPathsSkipped++;
+                    } else if (child.canRead() && visited.add(path)) pending.addLast(child);
+                    else result.inaccessibleFolders++;
+                    continue;
+                }
+                if (!child.isFile()) continue;
+                result.filesFound++;
+                if (child.length() > MAX_DEVICE_SCAN_FILE_BYTES) {
+                    result.unreadableFiles++;
+                    continue;
+                }
+                if (result.bytesHashed >= MAX_DEVICE_SCAN_BYTES) {
+                    result.byteLimitReached = true;
+                    pending.clear();
+                    break;
+                }
+                try (InputStream input = new FileInputStream(child)) {
+                    MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                    byte[] buffer = new byte[32768];
+                    long fileBytes = 0L;
+                    int read;
+                    boolean limit = false;
+                    while ((read = input.read(buffer)) != -1) {
+                        fileBytes += read;
+                        if (fileBytes > MAX_DEVICE_SCAN_FILE_BYTES || result.bytesHashed + fileBytes > MAX_DEVICE_SCAN_BYTES) {
+                            limit = true;
+                            result.byteLimitReached = true;
+                            break;
+                        }
+                        digest.update(buffer, 0, read);
+                    }
+                    if (limit) {
+                        result.unreadableFiles++;
+                        if (result.bytesHashed + fileBytes > MAX_DEVICE_SCAN_BYTES) {
+                            pending.clear();
+                            break;
+                        }
+                        continue;
+                    }
+                    result.bytesHashed += fileBytes;
+                    result.filesHashed++;
+                    StringBuilder hex = new StringBuilder();
+                    for (byte value : digest.digest()) hex.append(String.format(java.util.Locale.US, "%02x", value & 0xff));
+                    String sha256 = hex.toString();
+                    DeviceFileFingerprint fingerprint = new DeviceFileFingerprint(child.getName(), sha256, null, null, null, path);
+                    MalwareSignatureDatabase.Signature signature = MalwareSignatureDatabase.findBySha256(sha256);
+                    if (signature != null) {
+                        if (signature.isMalware()) {
+                            result.malwareSignatureMatches++;
+                            result.threats.add(new DeviceFileThreat(fingerprint, "Local malware signature"));
+                        } else result.testPatternMatches++;
+                        if (result.detections.size() < 30) result.detections.add(child.getName() + " — "
+                                + signature.getClassification() + ": " + signature.getName()
+                                + "\nSHA-256: " + sha256 + "\n" + signature.getDescription());
+                    }
+                    if (result.sampleFingerprints.size() < 12) result.sampleFingerprints.add(child.getName() + "\nSHA-256: " + sha256);
+                    if (result.onlineCandidates.size() < MAX_ONLINE_LOOKUPS_PER_SCAN) result.onlineCandidates.add(fingerprint);
+                } catch (Exception fileError) {
+                    result.unreadableFiles++;
+                    Log.w("PAI_DEVICE_SCAN", "Could not fingerprint " + path, fileError);
+                }
+            }
+        }
+        return result;
+    }
+
     private void openDeviceFileScanPicker() {
         Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
@@ -5399,6 +5600,15 @@ public class MainActivity extends FragmentActivity {
         new Thread(() -> {
             String outcome;
             try {
+                if (threat.filePath != null) {
+                    File source = new File(threat.filePath);
+                    File quarantine = new File(source.getParentFile(), "PAI_Quarantine");
+                    if (!quarantine.exists() && !quarantine.mkdirs()) throw new java.io.IOException("Could not create quarantine folder.");
+                    File destination = new File(quarantine, source.getName());
+                    if (destination.exists()) destination = new File(quarantine, System.currentTimeMillis() + "_" + source.getName());
+                    if (!source.renameTo(destination)) throw new java.io.IOException("File move was not successful.");
+                    outcome = "QUARANTINED: " + source.getName() + "\nMoved into PAI_Quarantine.";
+                } else {
                 Uri quarantineFolder = DocumentsContract.createDocument(
                         getContentResolver(), threat.parentUri,
                         DocumentsContract.Document.MIME_TYPE_DIR, "PAI_Quarantine");
@@ -5411,6 +5621,7 @@ public class MainActivity extends FragmentActivity {
                         ? "P AI could not move the file. It has been left in its original location."
                         : "QUARANTINED: " + threat.name
                         + "\nThe file was moved into PAI_Quarantine.";
+                }
             } catch (Exception exception) {
                 Log.w("PAI_ANTIVIRUS", "Quarantine operation was not supported or failed.", exception);
                 outcome = "QUARANTINE NOT COMPLETED\nThe file has not been intentionally deleted. "
@@ -5436,8 +5647,9 @@ public class MainActivity extends FragmentActivity {
         new Thread(() -> {
             boolean deleted = false;
             try {
-                deleted = DocumentsContract.deleteDocument(
-                        getContentResolver(), threat.fileUri);
+                deleted = threat.filePath != null
+                        ? new File(threat.filePath).delete()
+                        : DocumentsContract.deleteDocument(getContentResolver(), threat.fileUri);
             } catch (Exception exception) {
                 Log.w("PAI_ANTIVIRUS", "User-approved threat deletion failed.", exception);
             }
