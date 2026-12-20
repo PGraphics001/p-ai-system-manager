@@ -210,6 +210,7 @@ public class MainActivity extends FragmentActivity {
         int filesHashed;
         int foldersFound;
         int unreadableFiles;
+        int oversizedFiles;
         int inaccessibleFolders;
         long bytesHashed;
         boolean documentLimitReached;
@@ -5261,7 +5262,7 @@ public class MainActivity extends FragmentActivity {
         if (activeAntivirusScanStatus == null || isFinishing() || isDestroyed()) return;
         activeAntivirusScanStatus.setText(
                 "Files fingerprinted: " + files
-                        + "\nFolders visited: " + folders
+                        + "\nFolders discovered: " + folders
                         + "\nData read: " + formatStorage(bytes)
                         + "\n\nScanning accessible files. Keep P AI open.");
     }
@@ -5344,7 +5345,7 @@ public class MainActivity extends FragmentActivity {
                         }
                         result.filesFound++;
                         if (reportedSize > MAX_DEVICE_SCAN_FILE_BYTES) {
-                            result.unreadableFiles++;
+                            result.oversizedFiles++;
                             continue;
                         }
                         if (result.bytesHashed >= MAX_DEVICE_SCAN_BYTES) {
@@ -5381,7 +5382,7 @@ public class MainActivity extends FragmentActivity {
                                 break;
                             }
                             if (result.byteLimitReached && fileBytes > MAX_DEVICE_SCAN_FILE_BYTES) {
-                                result.unreadableFiles++;
+                                result.oversizedFiles++;
                                 // Stop the scan when a provider reports no size and the stream
                                 // exceeds the per-file cap. This prevents repeated oversized
                                 // files from consuming unbounded scan time.
@@ -5470,9 +5471,10 @@ public class MainActivity extends FragmentActivity {
         report.append(result.scanMode.toUpperCase(java.util.Locale.US)).append("\n\n")
                 .append("Files discovered: ").append(result.filesFound).append("\n")
                 .append("Files fingerprinted: ").append(result.filesHashed).append("\n")
-                .append("Folders visited: ").append(result.foldersFound).append("\n")
+                .append("Folders discovered: ").append(result.foldersFound).append("\n")
                 .append("Data read: ").append(formatStorage(result.bytesHashed)).append("\n")
                 .append("Files not read: ").append(result.unreadableFiles).append("\n")
+                .append("Oversized files skipped: ").append(result.oversizedFiles).append("\n")
                 .append("Folders inaccessible: ").append(result.inaccessibleFolders)
                 .append("\n\nLOCAL SIGNATURE DATABASE: ")
                 .append(MalwareSignatureDatabase.VERSION)
@@ -5490,7 +5492,10 @@ public class MainActivity extends FragmentActivity {
             report.append("\nDocument/depth safety limit reached.");
         }
         if (result.byteLimitReached) {
-            report.append("\nData safety limit reached (512 MB total / 100 MB per file).");
+            report.append("\nTotal scan data limit reached (512 MB). Remaining files were not scanned.");
+        }
+        if (result.oversizedFiles > 0) {
+            report.append("\nPer-file size limit reached (100 MB). Oversized files were skipped.");
         }
         if (!result.sampleFingerprints.isEmpty()) {
             report.append("\n\nSAMPLE SHA-256 FINGERPRINTS");
@@ -5526,13 +5531,19 @@ public class MainActivity extends FragmentActivity {
         back.setOnClickListener(v -> showSecurityCenter());
         top.addView(createText("P AI SCAN REPORT", 16, WHITE, true));
         root.addView(top);
-        TextView verdict = createText(result.cancelled
+        boolean incomplete = result.cancelled || result.filesHashed == 0
+                || result.unreadableFiles > 0 || result.oversizedFiles > 0
+                || result.inaccessibleFolders > 0 || result.documentLimitReached
+                || result.byteLimitReached;
+        String verdictText = result.cancelled
                 ? "SCAN CANCELLED — PARTIAL RESULTS"
-                : (result.threats.isEmpty()
-                    ? "SCAN FINISHED — NO KNOWN MATCHES"
-                    : "SECURITY ALERT — THREAT MATCH FOUND"), 13,
-                result.cancelled ? MUTED
-                    : (result.threats.isEmpty() ? CYAN : Color.rgb(255, 110, 100)), true);
+                : (!result.threats.isEmpty()
+                    ? "SECURITY ALERT — THREAT MATCH FOUND"
+                    : (incomplete ? "NO KNOWN MATCHES — INCOMPLETE SCAN"
+                        : "NO KNOWN MATCHES IN SCANNED FILES"));
+        int verdictColor = result.cancelled ? MUTED
+                : (!result.threats.isEmpty() ? Color.rgb(255, 110, 100) : CYAN);
+        TextView verdict = createText(verdictText, 13, verdictColor, true);
         verdict.setPadding(dp(12), dp(12), dp(12), dp(12));
         verdict.setBackground(roundedBackground(PANEL, 14, result.threats.isEmpty() ? CYAN : Color.rgb(255, 110, 100)));
         LinearLayout.LayoutParams verdictParams = new LinearLayout.LayoutParams(-1, -2);
