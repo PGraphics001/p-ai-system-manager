@@ -5360,6 +5360,10 @@ public class MainActivity extends FragmentActivity {
                                 }
                                 digest.update(buffer, 0, read);
                             }
+                            if (antivirusScanCancellationRequested) {
+                                result.cancelled = true;
+                                break;
+                            }
                             if (result.byteLimitReached && fileBytes > MAX_DEVICE_SCAN_FILE_BYTES) {
                                 result.unreadableFiles++;
                                 // Stop the scan when a provider reports no size and the stream
