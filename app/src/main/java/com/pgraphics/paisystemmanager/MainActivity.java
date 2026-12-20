@@ -5133,7 +5133,11 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void openDeviceFileScanPicker() {
-        String saved = getSharedPreferences("pai_antivirus", MODE_PRIVATE)
+        openDeviceFileScanPicker(false);
+    }
+
+    private void openDeviceFileScanPicker(boolean forceNewLocation) {
+        String saved = forceNewLocation ? null : getSharedPreferences("pai_antivirus", MODE_PRIVATE)
                 .getString("shared_storage_tree_uri", null);
         if (saved != null) {
             Uri savedUri = Uri.parse(saved);
@@ -5458,9 +5462,8 @@ public class MainActivity extends FragmentActivity {
         addAntivirusReportAction(root, "CHECK ONLINE (MAX 5 HASHES)",
                 () -> confirmOnlineThreatLookup(result));
         addAntivirusReportAction(root, "SCAN ANOTHER LOCATION", () -> {
-            pendingDeviceScanMode = "QUICK".equals(result.scanMode.startsWith("Quick") ? "QUICK" : "DEEP")
-                    ? "QUICK" : "DEEP";
-            openDeviceFileScanPicker();
+            pendingDeviceScanMode = result.scanMode.startsWith("Quick") ? "QUICK" : "DEEP";
+            openDeviceFileScanPicker(true);
         });
         setContentView(root);
     }
