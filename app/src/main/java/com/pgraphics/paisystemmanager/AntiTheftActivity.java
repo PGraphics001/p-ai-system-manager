@@ -72,7 +72,7 @@ public class AntiTheftActivity extends Activity {
 
         Button pinButton = button("SET OR CHANGE SECURITY PIN");
         panel.addView(pinButton, paramsTop(16));
-        pinButton.setOnClickListener(v -> setPin());
+        pinButton.setOnClickListener(v -> { if (prefs.getBoolean("armed", false)) { Toast.makeText(this, "Disarm protection with your current PIN before changing it.", Toast.LENGTH_LONG).show(); } else { setPin(); } });
 
         Button armButton = button(prefs.getBoolean("armed", false) ? "DISARM PROTECTION" : "ARM MY PHONE");
         panel.addView(armButton, paramsTop(10));
@@ -168,7 +168,7 @@ public class AntiTheftActivity extends Activity {
                             prefs.getString("pin_hash", ""))) {
                         Intent intent = new Intent(this, AntiTheftService.class);
                         intent.setAction(AntiTheftService.ACTION_DISARM);
-                        startServiceCompat(intent);
+                        startService(intent);
                         prefs.edit().putBoolean("armed", false).apply();
                         Toast.makeText(this, "Anti-Theft protection disarmed.", Toast.LENGTH_SHORT).show();
                         buildScreen();
@@ -211,7 +211,8 @@ public class AntiTheftActivity extends Activity {
     }
 
     private void startServiceCompat(Intent intent) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent);
+        if (AntiTheftService.ACTION_DISARM.equals(intent.getAction())) startService(intent);
+        else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent);
         else startService(intent);
     }
 
