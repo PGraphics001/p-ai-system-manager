@@ -86,6 +86,23 @@
             android:name=".ChatActivity"
             android:exported="false" />
 
+        <!-- ON-DEVICE ANTI-THEFT PROTECTION -->
+        <activity
+            android:name=".AntiTheftActivity"
+            android:exported="false" />
+        <service
+            android:name=".AntiTheftService"
+            android:enabled="true"
+            android:exported="false" />
+        <receiver
+            android:name=".AntiTheftBootReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
         <!-- OFFLINE FULL-CHARGE BATTERY MONITOR -->
         <service
             android:name=".FullChargeAlarmService"
