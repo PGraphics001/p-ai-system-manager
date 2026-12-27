@@ -1,0 +1,294 @@
+package com.pgraphics.paisystemmanager;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.Gravity;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+
+public class AntiTheftActivity extends Activity {
+    private static final String PREFS = "pai_anti_theft";
+    private static final int REQUEST_NOTIFICATIONS = 6101;
+    private SharedPreferences prefs;
+    private TextView status;
+    private CheckBox motion;
+    private CheckBox charger;
+    private CheckBox proximity;
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        getWindow().setStatusBarColor(PAITheme.BACKGROUND);
+        getWindow().setNavigationBarColor(PAITheme.BACKGROUND);
+        buildScreen();
+    }
+
+    private void buildScreen() {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(18), dp(18), dp(18), dp(20));
+        root.setBackground(PAITheme.createTechBackground());
+
+        TextView heading = text("ANTI-THEFT PROTECTION", 20, PAITheme.CYAN, true);
+        root.addView(heading);
+        root.addView(text("Protect your phone with on-device movement and charger alerts.", 13,
+                PAITheme.ICE_WHITE, false), paramsTop(8));
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(15), dp(15), dp(15), dp(15));
+        panel.setBackground(panelBackground());
+        root.addView(panel, paramsTop(18));
+
+        status = text("", 14, PAITheme.SUCCESS, true);
+        panel.addView(status);
+        panel.addView(text("Detection options", 13, PAITheme.CYAN, true), paramsTop(14));
+
+        motion = check("Motion detection", "Trigger when the armed phone is moved.", "motion_enabled", true);
+        charger = check("Charger removal", "Trigger when the charging cable is disconnected.", "charger_enabled", true);
+        proximity = check("Pocket-removal detection", "Uses the proximity sensor when supported; may not be available on every phone.", "proximity_enabled", false);
+        panel.addView(motion, paramsTop(8));
+        panel.addView(charger, paramsTop(8));
+        panel.addView(proximity, paramsTop(8));
+
+        Button pinButton = button("SET OR CHANGE SECURITY PIN");
+        panel.addView(pinButton, paramsTop(16));
+        pinButton.setOnClickListener(v -> setPin());
+
+        Button armButton = button(prefs.getBoolean("armed", false) ? "DISARM PROTECTION" : "ARM MY PHONE");
+        panel.addView(armButton, paramsTop(10));
+        armButton.setOnClickListener(v -> {
+            if (prefs.getBoolean("armed", false)) {
+                verifyPinThenDisarm();
+            } else {
+                if (!hasPin()) {
+                    Toast.makeText(this, "Set your Anti-Theft PIN before arming.", Toast.LENGTH_LONG).show();
+                    setPin();
+                    return;
+                }
+                saveOptions();
+                requestNotificationThenArm();
+            }
+        });
+
+        Button testButton = button("TEST ALARM");
+        panel.addView(testButton, paramsTop(10));
+        testButton.setOnClickListener(v -> {
+            if (!hasPin()) {
+                Toast.makeText(this, "Set your Anti-Theft PIN first.", Toast.LENGTH_LONG).show();
+                setPin();
+                return;
+            }
+            Intent intent = new Intent(this, AntiTheftService.class);
+            intent.setAction(AntiTheftService.ACTION_TEST);
+            startServiceCompat(intent);
+        });
+
+        TextView note = text("Important: keep P AI allowed to run in the background on your Redmi phone. Motion detection can be affected by battery restrictions. Pocket-removal detection is optional and depends on the device sensor.", 11, PAITheme.MUTED, false);
+        note.setLineSpacing(dp(3), 1f);
+        panel.addView(note, paramsTop(16));
+
+        Button back = button("BACK TO P AI");
+        root.addView(back, paramsTop(14));
+        back.setOnClickListener(v -> finish());
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(root);
+        setContentView(scroll);
+        refreshState(armButton);
+    }
+
+    private CheckBox check(String title, String description, String key, boolean defaultValue) {
+        CheckBox box = new CheckBox(this);
+        box.setText(title + "\n" + description);
+        box.setTextColor(PAITheme.ICE_WHITE);
+        box.setTextSize(13);
+        box.setButtonTintList(android.content.res.ColorStateList.valueOf(PAITheme.CYAN));
+        box.setChecked(prefs.getBoolean(key, defaultValue));
+        box.setOnCheckedChangeListener((button, checked) -> prefs.edit().putBoolean(key, checked).apply());
+        return box;
+    }
+
+    private void refreshState(Button armButton) {
+        boolean armed = prefs.getBoolean("armed", false);
+        status.setText(armed ? "● PROTECTION IS ARMED" : "○ PROTECTION IS DISARMED");
+        status.setTextColor(armed ? PAITheme.SUCCESS : PAITheme.MUTED);
+        armButton.setText(armed ? "DISARM PROTECTION" : "ARM MY PHONE");
+    }
+
+    private boolean hasPin() { return prefs.contains("pin_hash") && prefs.contains("pin_salt"); }
+
+    private void setPin() {
+        EditText first = pinInput("Create a 4–8 digit PIN");
+        LinearLayout layout = dialogLayout(first);
+        EditText second = pinInput("Confirm your PIN");
+        layout.addView(second, paramsTop(10));
+        new AlertDialog.Builder(this).setTitle("Set Anti-Theft PIN").setView(layout)
+                .setPositiveButton("SAVE PIN", (d, w) -> {
+                    String a = first.getText().toString();
+                    String b = second.getText().toString();
+                    if (!a.matches("[0-9]{4,8}") || !a.equals(b)) {
+                        Toast.makeText(this, "PINs must match and contain 4–8 digits.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    byte[] salt = new byte[16];
+                    new SecureRandom().nextBytes(salt);
+                    prefs.edit().putString("pin_salt", hex(salt))
+                            .putString("pin_hash", hash(a, salt)).apply();
+                    Toast.makeText(this, "Anti-Theft PIN saved on this device.", Toast.LENGTH_SHORT).show();
+                }).setNegativeButton("CANCEL", null).show();
+    }
+
+    private void verifyPinThenDisarm() {
+        EditText entry = pinInput("Enter your Anti-Theft PIN");
+        new AlertDialog.Builder(this).setTitle("Confirm it's you").setView(entry)
+                .setPositiveButton("DISARM", (d, w) -> {
+                    byte[] salt = fromHex(prefs.getString("pin_salt", ""));
+                    if (salt != null && constantEquals(hash(entry.getText().toString(), salt),
+                            prefs.getString("pin_hash", ""))) {
+                        Intent intent = new Intent(this, AntiTheftService.class);
+                        intent.setAction(AntiTheftService.ACTION_DISARM);
+                        startServiceCompat(intent);
+                        prefs.edit().putBoolean("armed", false).apply();
+                        Toast.makeText(this, "Anti-Theft protection disarmed.", Toast.LENGTH_SHORT).show();
+                        buildScreen();
+                    } else {
+                        Toast.makeText(this, "Incorrect PIN. Protection remains armed.", Toast.LENGTH_LONG).show();
+                    }
+                }).setNegativeButton("CANCEL", null).show();
+    }
+
+    private void saveOptions() {
+        prefs.edit().putBoolean("motion_enabled", motion.isChecked())
+                .putBoolean("charger_enabled", charger.isChecked())
+                .putBoolean("proximity_enabled", proximity.isChecked()).apply();
+    }
+
+    private void requestNotificationThenArm() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIFICATIONS);
+            return;
+        }
+        armNow();
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == REQUEST_NOTIFICATIONS) {
+            if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) armNow();
+            else Toast.makeText(this, "Notifications are needed to show protection status.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void armNow() {
+        prefs.edit().putBoolean("armed", true).apply();
+        Intent intent = new Intent(this, AntiTheftService.class);
+        intent.setAction(AntiTheftService.ACTION_ARM);
+        startServiceCompat(intent);
+        Toast.makeText(this, "P AI Anti-Theft protection armed.", Toast.LENGTH_SHORT).show();
+        buildScreen();
+    }
+
+    private void startServiceCompat(Intent intent) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent);
+        else startService(intent);
+    }
+
+    private EditText pinInput(String hint) {
+        EditText input = new EditText(this);
+        input.setHint(hint);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        input.setTextColor(PAITheme.ICE_WHITE);
+        input.setHintTextColor(PAITheme.MUTED);
+        return input;
+    }
+
+    private LinearLayout dialogLayout(EditText input) {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(dp(12), dp(8), dp(12), dp(4));
+        layout.addView(input);
+        return layout;
+    }
+
+    private String hash(String pin, byte[] salt) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            digest.update(salt);
+            return hex(digest.digest(pin.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) { throw new IllegalStateException(e); }
+    }
+
+    private String hex(byte[] bytes) {
+        StringBuilder out = new StringBuilder();
+        for (byte b : bytes) out.append(String.format(java.util.Locale.US, "%02x", b & 255));
+        return out.toString();
+    }
+
+    private byte[] fromHex(String value) {
+        try {
+            if (value == null || value.length() % 2 != 0) return null;
+            byte[] out = new byte[value.length() / 2];
+            for (int i = 0; i < out.length; i++) out[i] = (byte) Integer.parseInt(value.substring(i*2, i*2+2), 16);
+            return out;
+        } catch (Exception e) { return null; }
+    }
+
+    private boolean constantEquals(String a, String b) {
+        return a != null && b != null && MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private TextView text(String value, int size, int color, boolean bold) {
+        TextView view = new TextView(this);
+        view.setText(value); view.setTextSize(size); view.setTextColor(color);
+        if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return view;
+    }
+
+    private Button button(String value) {
+        Button button = new Button(this);
+        button.setText(value); button.setTextColor(PAITheme.ICE_WHITE);
+        button.setAllCaps(false);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(PAITheme.PANEL_LIGHT); bg.setCornerRadius(dp(12));
+        bg.setStroke(dp(1), PAITheme.CYAN);
+        button.setBackground(bg);
+        return button;
+    }
+
+    private GradientDrawable panelBackground() {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(PAITheme.PANEL); bg.setCornerRadius(dp(16));
+        bg.setStroke(dp(1), PAITheme.CYAN);
+        return bg;
+    }
+
+    private LinearLayout.LayoutParams paramsTop(int margin) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(margin); return p;
+    }
+
+    private int dp(int value) { return (int) (value * getResources().getDisplayMetrics().density + 0.5f); }
+}
