@@ -1910,7 +1910,7 @@ public class ChatActivity extends Activity {
 
                                 @Override
                                 public void onError(String utteranceId) {
-                                    finishSpeechIfCurrent(utteranceId);
+                                    failSpeechIfCurrent(utteranceId);
                                 }
 
                                 @Override
@@ -1918,7 +1918,7 @@ public class ChatActivity extends Activity {
                                         String utteranceId,
                                         int errorCode
                                 ) {
-                                    finishSpeechIfCurrent(utteranceId);
+                                    failSpeechIfCurrent(utteranceId);
                                 }
                             }
                     );
@@ -2047,6 +2047,35 @@ public class ChatActivity extends Activity {
                     && activeSpeechFinalUtteranceId.equals(utteranceId)) {
                 resetSpeechButton();
             }
+        });
+    }
+
+    /**
+     * Stops the complete response when any chunk fails. The request-ID check
+     * prevents a delayed callback from an older response from stopping a
+     * newer response that the user has started.
+     */
+    private void failSpeechIfCurrent(String utteranceId) {
+        runOnUiThread(() -> {
+            if (isActivityDestroyed
+                    || activeSpeechRequestId == null
+                    || utteranceId == null
+                    || !utteranceId.startsWith(activeSpeechRequestId + "_part_")) {
+                return;
+            }
+
+            if (textToSpeech != null) {
+                try {
+                    textToSpeech.stop();
+                } catch (Exception ignored) {
+                    // Reset the active button even if the engine has failed.
+                }
+            }
+
+            resetSpeechButton();
+            showMessage(
+                    "P AI stopped speaking because Android speech playback encountered an error."
+            );
         });
     }
 
