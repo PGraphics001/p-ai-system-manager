@@ -25,7 +25,7 @@ public class IntruderAlertAdminReceiver extends DeviceAdminReceiver {
         StringBuilder updated = new StringBuilder(history == null ? "" : history);
         if (updated.length() > 0) updated.append('\n');
         updated.append(now);
-        String[] entries = updated.toString().split("\\n");
+        String[] entries = updated.toString().split("\n");
         StringBuilder limited = new StringBuilder();
         int start = Math.max(0, entries.length - 30);
         for (int i = start; i < entries.length; i++) {
