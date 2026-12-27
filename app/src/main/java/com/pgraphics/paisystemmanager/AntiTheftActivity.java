@@ -4,6 +4,8 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.ComponentName;
+import android.app.admin.DevicePolicyManager;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -105,7 +107,17 @@ public class AntiTheftActivity extends Activity {
             startServiceCompat(intent);
         });
 
-        TextView note = text("Important: keep P AI allowed to run in the background on your Redmi phone. Motion detection can be affected by battery restrictions. Pocket-removal detection is optional and depends on the device sensor.", 11, PAITheme.MUTED, false);
+        panel.addView(text("INTRUDER ALERT", 15, PAITheme.CYAN, true), paramsTop(22));
+        panel.addView(text("Android-supported failed-unlock monitoring. Android will ask you to approve P AI as a device administrator. No camera is activated.", 12, PAITheme.ICE_WHITE, false), paramsTop(6));
+        Button enableIntruder = button(isIntruderAdminActive()
+                ? "FAILED-UNLOCK MONITORING ENABLED" : "ENABLE FAILED-UNLOCK MONITORING");
+        panel.addView(enableIntruder, paramsTop(10));
+        enableIntruder.setEnabled(!isIntruderAdminActive());
+        enableIntruder.setOnClickListener(v -> requestIntruderAdmin());
+        Button viewIntruderLog = button("VIEW INTRUDER ACTIVITY LOG");
+        panel.addView(viewIntruderLog, paramsTop(10));
+        viewIntruderLog.setOnClickListener(v -> showIntruderLog());
+        TextView note = text("Important: keep P AI allowed to run in the background on your Redmi phone. Motion detection can be affected by battery restrictions. Pocket-removal detection is optional and depends on the device sensor. Failed-unlock monitoring requires explicit Device Administrator approval and depends on Android/device support.", 11, PAITheme.MUTED, false);
         note.setLineSpacing(dp(3), 1f);
         panel.addView(note, paramsTop(16));
 
@@ -118,6 +130,54 @@ public class AntiTheftActivity extends Activity {
         scroll.addView(root);
         setContentView(scroll);
         refreshState(armButton);
+    }
+
+    private ComponentName intruderAdminComponent() {
+        return new ComponentName(this, IntruderAlertAdminReceiver.class);
+    }
+
+    private boolean isIntruderAdminActive() {
+        DevicePolicyManager manager = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
+        return manager != null && manager.isAdminActive(intruderAdminComponent());
+    }
+
+    private void requestIntruderAdmin() {
+        if (isIntruderAdminActive()) return;
+        Intent intent = new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
+        intent.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, intruderAdminComponent());
+        intent.putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                "P AI uses Android's device-administrator failed-login callback to record supported failed screen-unlock attempts. It does not read your password or take photos.");
+        startActivity(intent);
+    }
+
+    private void showIntruderLog() {
+        SharedPreferences log = getSharedPreferences("pai_intruder_alert", MODE_PRIVATE);
+        int count = log.getInt("failed_unlock_count", 0);
+        String history = log.getString("failed_unlock_history", "");
+        StringBuilder message = new StringBuilder();
+        message.append("Recorded failed unlock attempts: ").append(count);
+        if (history == null || history.trim().isEmpty()) {
+            message.append("\n\nNo failed-unlock events have been recorded yet.");
+        } else {
+            String[] entries = history.split("\n");
+            java.text.SimpleDateFormat format = new java.text.SimpleDateFormat(
+                    "dd MMM yyyy, hh:mm:ss a", java.util.Locale.getDefault());
+            message.append("\n\nRECENT EVENTS");
+            for (int i = entries.length - 1; i >= 0; i--) {
+                try {
+                    long time = Long.parseLong(entries[i]);
+                    message.append("\n• ").append(format.format(new java.util.Date(time)));
+                } catch (Exception ignored) { }
+            }
+        }
+        message.append("\n\nAndroid may not report every authentication method or every failed attempt on every device. P AI cannot identify the person or capture a photo from this callback.");
+        new AlertDialog.Builder(this).setTitle("Intruder Activity Log")
+                .setMessage(message.toString()).setPositiveButton("CLOSE", null).show();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (prefs != null) buildScreen();
     }
 
     private CheckBox check(String title, String description, String key, boolean defaultValue) {
