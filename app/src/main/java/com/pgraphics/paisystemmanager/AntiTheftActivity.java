@@ -110,10 +110,12 @@ public class AntiTheftActivity extends Activity {
         panel.addView(text("INTRUDER ALERT", 15, PAITheme.CYAN, true), paramsTop(22));
         panel.addView(text("Android-supported failed-unlock monitoring. Android will ask you to approve P AI as a device administrator. No camera is activated.", 12, PAITheme.ICE_WHITE, false), paramsTop(6));
         Button enableIntruder = button(isIntruderAdminActive()
-                ? "FAILED-UNLOCK MONITORING ENABLED" : "ENABLE FAILED-UNLOCK MONITORING");
+                ? "DISABLE FAILED-UNLOCK MONITORING" : "ENABLE FAILED-UNLOCK MONITORING");
         panel.addView(enableIntruder, paramsTop(10));
-        enableIntruder.setEnabled(!isIntruderAdminActive());
-        enableIntruder.setOnClickListener(v -> requestIntruderAdmin());
+        enableIntruder.setOnClickListener(v -> {
+            if (isIntruderAdminActive()) confirmDisableIntruderAdmin();
+            else requestIntruderAdmin();
+        });
         Button viewIntruderLog = button("VIEW INTRUDER ACTIVITY LOG");
         panel.addView(viewIntruderLog, paramsTop(10));
         viewIntruderLog.setOnClickListener(v -> showIntruderLog());
@@ -148,6 +150,23 @@ public class AntiTheftActivity extends Activity {
         intent.putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION,
                 "P AI uses Android's device-administrator failed-login callback to record supported failed screen-unlock attempts. It does not read your password or take photos.");
         startActivity(intent);
+    }
+
+    private void confirmDisableIntruderAdmin() {
+        new AlertDialog.Builder(this)
+                .setTitle("Disable Intruder Alert?")
+                .setMessage("P AI will stop receiving Android failed-unlock callbacks. Existing activity records will remain on this phone.")
+                .setPositiveButton("DISABLE", (dialog, which) -> {
+                    DevicePolicyManager manager =
+                            (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
+                    if (manager != null && manager.isAdminActive(intruderAdminComponent())) {
+                        manager.removeActiveAdmin(intruderAdminComponent());
+                    }
+                    Toast.makeText(this, "Failed-unlock monitoring disabled.", Toast.LENGTH_SHORT).show();
+                    buildScreen();
+                })
+                .setNegativeButton("CANCEL", null)
+                .show();
     }
 
     private void showIntruderLog() {
