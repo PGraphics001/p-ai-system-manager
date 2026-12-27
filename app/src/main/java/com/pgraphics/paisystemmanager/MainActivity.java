@@ -624,6 +624,17 @@ public class MainActivity extends FragmentActivity {
         appManagerParams.topMargin = dp(10);
         contentContainer.addView(appManagerCard, appManagerParams);
 
+        // Dedicated on-device Anti-Theft protection.
+        View antiTheftCard = createFeatureCard(
+                "⌑", "Anti-Theft Protection",
+                "Motion, charger removal and PIN-secured alarm",
+                PAITheme.DANGER, () -> startActivity(
+                        new Intent(this, AntiTheftActivity.class)));
+        LinearLayout.LayoutParams antiTheftParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        antiTheftParams.topMargin = dp(10);
+        contentContainer.addView(antiTheftCard, antiTheftParams);
+
     }
 
         private View createFeatureCard(
