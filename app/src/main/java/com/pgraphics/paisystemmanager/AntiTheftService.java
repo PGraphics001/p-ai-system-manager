@@ -19,6 +19,8 @@ import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.util.Log;
@@ -72,6 +74,15 @@ public class AntiTheftService extends Service implements SensorEventListener {
         if (ACTION_TEST.equals(action)) {
             startForeground(NOTIFICATION_ID, notification("Testing Anti-Theft alarm"));
             triggerAlarm("Alarm test");
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                if (!armed) {
+                    ringing = false;
+                    stopAlarm();
+                    updateNotification("Alarm test completed.");
+                    stopForeground(true);
+                    stopSelf();
+                }
+            }, 7000L);
             return START_NOT_STICKY;
         }
         if (ACTION_ARM.equals(action)) {
@@ -105,7 +116,7 @@ public class AntiTheftService extends Service implements SensorEventListener {
     @Override public void onSensorChanged(SensorEvent event) {
         if (!armed || event == null || event.values == null) return;
         long now = android.os.SystemClock.elapsedRealtime();
-        if (now - startedAt < 1800) return;
+        if (now - startedAt < 5000) return;
         if (event.sensor.getType() == Sensor.TYPE_ACCELEROMETER
                 && getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("motion_enabled", true)) {
             float x = event.values[0], y = event.values[1], z = event.values[2];
