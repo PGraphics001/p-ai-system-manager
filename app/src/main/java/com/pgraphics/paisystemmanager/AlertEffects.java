@@ -33,7 +33,7 @@ public final class AlertEffects {
     private CameraManager cameraManager;
     private String cameraId;
     private boolean torchOn;
-    private boolean active;
+    private volatile boolean active;
     private String flashPreferenceKey = FULL_CHARGE_FLASH;
     private boolean flashState;
     private final Runnable flashRunnable = new Runnable() {
@@ -147,20 +147,25 @@ public final class AlertEffects {
         final int sampleRate = 22050;
         final int samples = 2048;
         try {
-            AudioTrack.Builder builder = new AudioTrack.Builder()
-                    .setAudioAttributes(new AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_ALARM)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build())
-                    .setAudioFormat(new AudioFormat.Builder()
-                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                            .setSampleRate(sampleRate)
-                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                            .build())
-                    .setBufferSizeInBytes(samples * 2)
-                    .setTransferMode(AudioTrack.MODE_STREAM);
+            AudioAttributes attributes = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build();
+            AudioFormat format = new AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build();
             if (Build.VERSION.SDK_INT >= 26) {
-                sirenTrack = builder.build();
+                sirenTrack = new AudioTrack.Builder()
+                        .setAudioAttributes(attributes)
+                        .setAudioFormat(format)
+                        .setBufferSizeInBytes(samples * 2)
+                        .setTransferMode(AudioTrack.MODE_STREAM)
+                        .build();
+            } else {
+                sirenTrack = new AudioTrack(attributes, format, samples * 2,
+                        AudioTrack.MODE_STREAM, AudioTrack.AUDIO_SESSION_ID_GENERATE);
             }
             if (sirenTrack == null) return;
             sirenTrack.play();
