@@ -107,6 +107,11 @@ public class AntiTheftActivity extends Activity {
             startServiceCompat(intent);
         });
 
+        Button soundSettings = button("ALERT SOUND & FLASH SETTINGS");
+        panel.addView(soundSettings, paramsTop(12));
+        soundSettings.setOnClickListener(v ->
+                startActivity(new Intent(this, AlertSoundSettingsActivity.class)));
+
         panel.addView(text("INTRUDER ALERT", 15, PAITheme.CYAN, true), paramsTop(22));
         panel.addView(text("Android-supported failed-unlock monitoring. Android will ask you to approve P AI as a device administrator. No camera is activated.", 12, PAITheme.ICE_WHITE, false), paramsTop(6));
         Button enableIntruder = button(isIntruderAdminActive()
