@@ -165,7 +165,7 @@ public final class AlertEffects {
                         .build();
             } else {
                 sirenTrack = new AudioTrack(attributes, format, samples * 2,
-                        AudioTrack.MODE_STREAM, AudioTrack.AUDIO_SESSION_ID_GENERATE);
+                        AudioTrack.MODE_STREAM, android.media.AudioManager.AUDIO_SESSION_ID_GENERATE);
             }
             if (sirenTrack == null) return;
             sirenTrack.play();
