@@ -330,6 +330,7 @@ public class MainActivity extends FragmentActivity {
 
         // The existing offline alarm service is surfaced directly on the home screen.
         addFullChargeAlarmControls(contentContainer);
+        addIntruderAlertShortcut(contentContainer);
 
         buildFeatureSection();
 
@@ -624,20 +625,28 @@ public class MainActivity extends FragmentActivity {
         appManagerParams.topMargin = dp(10);
         contentContainer.addView(appManagerCard, appManagerParams);
 
-        // Dedicated on-device Anti-Theft protection.
-        View antiTheftCard = createFeatureCard(
-                "⌑", "Anti-Theft Protection",
-                "Motion, charger removal and PIN-secured alarm",
-                PAITheme.DANGER, () -> startActivity(
-                        new Intent(this, AntiTheftActivity.class)));
-        LinearLayout.LayoutParams antiTheftParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        antiTheftParams.topMargin = dp(10);
-        contentContainer.addView(antiTheftCard, antiTheftParams);
-
     }
 
-        private View createFeatureCard(
+    /**
+     * Places the existing Anti-Theft / Intruder Alert screen directly below
+     * the full-charge alarm on the home dashboard.
+     */
+    private void addIntruderAlertShortcut(LinearLayout content) {
+        View detectorCard = createFeatureCard(
+                "⌑", "INTRUDER ALERT DETECTOR",
+                "Quick access to failed-unlock monitoring and the activity log",
+                PAITheme.DANGER,
+                () -> startActivity(new Intent(this, AntiTheftActivity.class)));
+
+        LinearLayout.LayoutParams detectorParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        detectorParams.topMargin = dp(10);
+        detectorParams.bottomMargin = dp(8);
+        content.addView(detectorCard, detectorParams);
+    }
+
+    private View createFeatureCard(
             String icon,
             String title,
             String description,
