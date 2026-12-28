@@ -1884,6 +1884,19 @@ public class MainActivity extends FragmentActivity {
         stop.setOnClickListener(v ->
                 startFullChargeAlarmService(FullChargeAlarmService.ACTION_DISMISS));
 
+        TextView soundSettings = createText("ALERT SOUND & FLASH SETTINGS", 11, CYAN, true);
+        soundSettings.setGravity(Gravity.CENTER);
+        soundSettings.setPadding(dp(10), dp(12), dp(10), dp(12));
+        soundSettings.setBackground(roundedBackground(PANEL_LIGHT, 9, CYAN));
+        soundSettings.setClickable(true);
+        soundSettings.setFocusable(true);
+        LinearLayout.LayoutParams soundSettingsParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        soundSettingsParams.topMargin = dp(9);
+        panel.addView(soundSettings, soundSettingsParams);
+        soundSettings.setOnClickListener(v ->
+                startActivity(new Intent(this, AlertSoundSettingsActivity.class)));
+
         TextView note = createText(
                 "The alarm rings once per charging session and resets when the charger is unplugged. On Xiaomi/Redmi phones, allow Autostart and set P AI battery use to No restrictions where those options are available.",
                 10, MUTED, false);
