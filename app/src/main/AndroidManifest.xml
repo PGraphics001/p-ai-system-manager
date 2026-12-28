@@ -24,6 +24,9 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- User-approved flashlight blinking during active P AI alarms -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
 
     <!-- MICROPHONE IS OPTIONAL -->
     <uses-feature
@@ -79,6 +82,11 @@
         <!-- MAIN DASHBOARD -->
         <activity
             android:name=".MainActivity"
+            android:exported="false" />
+
+        <!-- Shared sound and flashlight preferences for P AI alarms -->
+        <activity
+            android:name=".AlertSoundSettingsActivity"
             android:exported="false" />
 
         <!-- DEDICATED AI CHAT -->

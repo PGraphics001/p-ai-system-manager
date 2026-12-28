@@ -9,10 +9,6 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.media.AudioAttributes;
-import android.media.MediaPlayer;
-import android.media.RingtoneManager;
-import android.net.Uri;
 import android.os.Build;
 import android.os.IBinder;
 import android.util.Log;
@@ -33,7 +29,7 @@ public class FullChargeAlarmService extends Service {
     private static final String CHANNEL_ID = "pai_full_charge_alarm";
     private static final int NOTIFICATION_ID = 2101;
 
-    private MediaPlayer alarmPlayer;
+    private AlertEffects alertEffects;
     private boolean receiverRegistered = false;
     private boolean monitorEnabled = false;
     private boolean alarmRinging = false;
@@ -242,54 +238,17 @@ public class FullChargeAlarmService extends Service {
 
     private void startAlarmSound() {
         if (alarmRinging) return;
-        try {
-            Uri sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-            if (sound == null) {
-                sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-            }
-            if (sound == null) {
-                Log.e(TAG, "No system alarm sound is available.");
-                return;
-            }
-
-            alarmPlayer = new MediaPlayer();
-            alarmPlayer.setDataSource(this, sound);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                alarmPlayer.setAudioAttributes(new AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build());
-            } else {
-                alarmPlayer.setAudioStreamType(android.media.AudioManager.STREAM_ALARM);
-            }
-            alarmPlayer.setLooping(true);
-            alarmPlayer.setVolume(1.0f, 1.0f);
-            alarmPlayer.setOnErrorListener((player, what, extra) -> {
-                stopAlarmSound();
-                return true;
-            });
-            alarmPlayer.prepare();
-            alarmPlayer.start();
-            alarmRinging = true;
-            updateNotification("FULLY CHARGED — alarm is ringing. Tap Stop alarm.");
-        } catch (Exception exception) {
-            Log.e(TAG, "Could not start full-charge alarm sound.", exception);
-            stopAlarmSound();
-        }
+        alarmRinging = true;
+        if (alertEffects == null) alertEffects = new AlertEffects(this);
+        alertEffects.start(false);
+        updateNotification("FULLY CHARGED — alarm is ringing. Tap Stop alarm.");
     }
 
     private void stopAlarmSound() {
         alarmRinging = false;
-        if (alarmPlayer != null) {
-            try {
-                if (alarmPlayer.isPlaying()) alarmPlayer.stop();
-            } catch (Exception ignored) {
-            }
-            try {
-                alarmPlayer.release();
-            } catch (Exception ignored) {
-            }
-            alarmPlayer = null;
+        if (alertEffects != null) {
+            alertEffects.stop();
+            alertEffects = null;
         }
     }
 
