@@ -13,10 +13,6 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
-import android.media.AudioAttributes;
-import android.media.MediaPlayer;
-import android.media.RingtoneManager;
-import android.net.Uri;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.Handler;
@@ -36,7 +32,7 @@ public class AntiTheftService extends Service implements SensorEventListener {
     private SensorManager sensors;
     private Sensor accelerometer;
     private Sensor proximity;
-    private MediaPlayer player;
+    private AlertEffects alertEffects;
     private Vibrator vibrator;
     private PowerManager.WakeLock monitoringWakeLock;
     private boolean receiverRegistered;
@@ -171,19 +167,11 @@ public class AntiTheftService extends Service implements SensorEventListener {
         ringing = true;
         updateNotification("ALERT: " + reason + " — enter your PIN in P AI to disarm");
         try {
-            Uri sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-            if (sound == null) sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-            if (sound != null) {
-                player = new MediaPlayer();
-                player.setDataSource(this, sound);
-                player.setAudioAttributes(new AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
-                player.setLooping(true);
-                player.prepare();
-                player.start();
-            }
-        } catch (Exception e) { Log.e("PAI_ANTI_THEFT", "Alarm audio failed", e); }
+            if (alertEffects == null) alertEffects = new AlertEffects(this);
+            alertEffects.start(true);
+        } catch (Exception e) {
+            Log.e("PAI_ANTI_THEFT", "Alarm sound or flashlight failed", e);
+        }
         try {
             if (vibrator != null && vibrator.hasVibrator()) {
                 if (Build.VERSION.SDK_INT >= 26)
@@ -208,10 +196,9 @@ public class AntiTheftService extends Service implements SensorEventListener {
     }
 
     private void stopAlarm() {
-        if (player != null) {
-            try { if (player.isPlaying()) player.stop(); } catch (Exception ignored) { }
-            try { player.release(); } catch (Exception ignored) { }
-            player = null;
+        if (alertEffects != null) {
+            alertEffects.stop();
+            alertEffects = null;
         }
         if (vibrator != null) try { vibrator.cancel(); } catch (Exception ignored) { }
     }
