@@ -6,6 +6,8 @@ import android.content.pm.PackageManager;
 import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraManager;
 import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
 import android.media.MediaPlayer;
@@ -28,6 +30,11 @@ public final class AlertEffects {
     private final Context context;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private MediaPlayer mediaPlayer;
+    private AudioManager audioManager;
+    private AudioFocusRequest audioFocusRequest;
+    private AudioManager.OnAudioFocusChangeListener audioFocusChangeListener;
+    private int previousAlarmVolume = -1;
+    private int boostedAlarmVolume = -1;
     private AudioTrack sirenTrack;
     private Thread sirenThread;
     private CameraManager cameraManager;
@@ -52,6 +59,7 @@ public final class AlertEffects {
     public void start(boolean intruderAlert) {
         if (active) return;
         active = true;
+        beginAlarmAudio();
         android.content.SharedPreferences prefs =
                 context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String key = intruderAlert ? INTRUDER_SOUND : FULL_CHARGE_SOUND;
@@ -118,6 +126,68 @@ public final class AlertEffects {
         }
     }
 
+    /** Temporarily uses the device's alarm stream at maximum volume while P AI is ringing. */
+    private void beginAlarmAudio() {
+        try {
+            audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+            if (audioManager == null) return;
+            int current = audioManager.getStreamVolume(AudioManager.STREAM_ALARM);
+            int maximum = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM);
+            if (maximum > 0 && current < maximum) {
+                previousAlarmVolume = current;
+                boostedAlarmVolume = maximum;
+                audioManager.setStreamVolume(AudioManager.STREAM_ALARM, maximum, 0);
+            }
+            audioFocusChangeListener = focusChange -> {
+                // Keep the alarm under P AI's control; do not silently stop it on transient focus changes.
+            };
+            if (Build.VERSION.SDK_INT >= 26) {
+                audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                        .setAudioAttributes(new AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ALARM)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .build())
+                        .setOnAudioFocusChangeListener(audioFocusChangeListener)
+                        .setAcceptsDelayedFocusGain(false)
+                        .build();
+                audioManager.requestAudioFocus(audioFocusRequest);
+            } else {
+                audioManager.requestAudioFocus(audioFocusChangeListener,
+                        AudioManager.STREAM_ALARM, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Could not boost alarm stream; using the current device volume.", e);
+        }
+    }
+
+    private void endAlarmAudio() {
+        if (audioManager == null) return;
+        try {
+            if (Build.VERSION.SDK_INT >= 26 && audioFocusRequest != null) {
+                audioManager.abandonAudioFocusRequest(audioFocusRequest);
+            } else if (audioFocusChangeListener != null) {
+                audioManager.abandonAudioFocus(audioFocusChangeListener);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Could not release alarm audio focus.", e);
+        }
+        try {
+            // Restore the previous alarm volume only if it is still at the level P AI set.
+            // This avoids overwriting a volume adjustment made manually during the alarm.
+            if (previousAlarmVolume >= 0 && boostedAlarmVolume >= 0
+                    && audioManager.getStreamVolume(AudioManager.STREAM_ALARM) == boostedAlarmVolume) {
+                audioManager.setStreamVolume(AudioManager.STREAM_ALARM, previousAlarmVolume, 0);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Could not restore the previous alarm volume.", e);
+        }
+        previousAlarmVolume = -1;
+        boostedAlarmVolume = -1;
+        audioFocusRequest = null;
+        audioFocusChangeListener = null;
+        audioManager = null;
+    }
+
     private void startSelectedRingtone(String value) {
         try {
             mediaPlayer = new MediaPlayer();
@@ -169,6 +239,7 @@ public final class AlertEffects {
                         AudioTrack.MODE_STREAM, android.media.AudioManager.AUDIO_SESSION_ID_GENERATE);
             }
             if (sirenTrack == null) return;
+            sirenTrack.setVolume(1.0f);
             sirenTrack.play();
             sirenThread = new Thread(() -> {
                 short[] buffer = new short[samples];
@@ -180,8 +251,8 @@ public final class AlertEffects {
                         double sweep = (Math.sin(2.0 * Math.PI * seconds / 1.35) + 1.0) / 2.0;
                         double frequency = 650.0 + 520.0 * sweep;
                         phase += 2.0 * Math.PI * frequency / sampleRate;
-                        double envelope = 0.62 + 0.18 * Math.sin(2.0 * Math.PI * seconds * 2.0);
-                        buffer[i] = (short) (Math.sin(phase) * envelope * Short.MAX_VALUE * 0.72);
+                        double envelope = 0.88 + 0.10 * Math.sin(2.0 * Math.PI * seconds * 2.0);
+                        buffer[i] = (short) (Math.sin(phase) * envelope * Short.MAX_VALUE * 0.94);
                     }
                     if (!active || sirenTrack == null) break;
                     sirenTrack.write(buffer, 0, buffer.length, AudioTrack.WRITE_BLOCKING);
@@ -214,6 +285,7 @@ public final class AlertEffects {
             try { sirenTrack.release(); } catch (Exception ignored) { }
             sirenTrack = null;
         }
+        endAlarmAudio();
     }
 
     public void stop() {
