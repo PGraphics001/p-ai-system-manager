@@ -129,8 +129,9 @@ public final class AlertEffects {
             mediaPlayer.setLooping(true);
             mediaPlayer.setVolume(1f, 1f);
             mediaPlayer.setOnErrorListener((mp, what, extra) -> {
-                Log.e(TAG, "Selected alarm ringtone failed to play.");
-                stopSound();
+                Log.e(TAG, "Selected alarm ringtone failed; switching to the P AI siren.");
+                releaseMediaPlayer();
+                startSiren();
                 return true;
             });
             mediaPlayer.prepare();
@@ -172,12 +173,13 @@ public final class AlertEffects {
             sirenThread = new Thread(() -> {
                 short[] buffer = new short[samples];
                 long samplePosition = 0;
+                double phase = 0.0;
                 while (active && !Thread.currentThread().isInterrupted()) {
                     for (int i = 0; i < samples; i++, samplePosition++) {
                         double seconds = samplePosition / (double) sampleRate;
                         double sweep = (Math.sin(2.0 * Math.PI * seconds / 1.35) + 1.0) / 2.0;
                         double frequency = 650.0 + 520.0 * sweep;
-                        double phase = 2.0 * Math.PI * frequency * seconds;
+                        phase += 2.0 * Math.PI * frequency / sampleRate;
                         double envelope = 0.62 + 0.18 * Math.sin(2.0 * Math.PI * seconds * 2.0);
                         buffer[i] = (short) (Math.sin(phase) * envelope * Short.MAX_VALUE * 0.72);
                     }
