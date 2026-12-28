@@ -167,8 +167,14 @@ public class AlertSoundSettingsActivity extends Activity {
                 Toast.makeText(this, "Flashlight access granted.", Toast.LENGTH_SHORT).show();
                 buildScreen();
             } else {
-                if (fullFlash != null) fullFlash.setChecked(false);
-                if (intruderFlash != null) intruderFlash.setChecked(false);
+                if (pendingPermissionChoice == 1) {
+                    prefs.edit().putBoolean(AlertEffects.FULL_CHARGE_FLASH, false).apply();
+                    if (fullFlash != null) fullFlash.setChecked(false);
+                }
+                if (pendingPermissionChoice == 2) {
+                    prefs.edit().putBoolean(AlertEffects.INTRUDER_FLASH, false).apply();
+                    if (intruderFlash != null) intruderFlash.setChecked(false);
+                }
                 Toast.makeText(this, "Flashlight permission was not granted. Alarm sound will still work.", Toast.LENGTH_LONG).show();
             }
             pendingPermissionChoice = 0;
