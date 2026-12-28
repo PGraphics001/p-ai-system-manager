@@ -34,6 +34,7 @@ public final class AlertEffects {
     private String cameraId;
     private boolean torchOn;
     private boolean active;
+    private String flashPreferenceKey = FULL_CHARGE_FLASH;
     private boolean flashState;
     private final Runnable flashRunnable = new Runnable() {
         @Override public void run() {
@@ -54,6 +55,7 @@ public final class AlertEffects {
         android.content.SharedPreferences prefs =
                 context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String key = intruderAlert ? INTRUDER_SOUND : FULL_CHARGE_SOUND;
+        flashPreferenceKey = intruderAlert ? INTRUDER_FLASH : FULL_CHARGE_FLASH;
         String sound = prefs.getString(key, USE_PAI_SIREN);
         if (sound == null || sound.trim().isEmpty() || USE_PAI_SIREN.equals(sound)) {
             startSiren();
@@ -74,10 +76,8 @@ public final class AlertEffects {
     }
 
     private boolean flashEnabled() {
-        String key = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getBoolean(INTRUDER_FLASH, true) ? INTRUDER_FLASH : INTRUDER_FLASH;
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getBoolean(key, true);
+                .getBoolean(flashPreferenceKey, true);
     }
 
     private boolean hasCameraPermission() {
