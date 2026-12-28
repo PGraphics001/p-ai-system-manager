@@ -10,6 +10,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.graphics.drawable.GradientDrawable;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
@@ -69,7 +70,7 @@ public class AlertSoundSettingsActivity extends Activity {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(14), dp(14), dp(14), dp(14));
-        panel.setBackground(PAITheme.createPanelBackground());
+        panel.setBackground(panelBackground());
         root.addView(panel, paramsTop(16));
         panel.addView(text(heading, 15, PAITheme.CYAN, true));
 
@@ -174,13 +175,29 @@ public class AlertSoundSettingsActivity extends Activity {
         }
     }
 
+    private GradientDrawable panelBackground() {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(PAITheme.PANEL);
+        d.setCornerRadius(dp(14));
+        d.setStroke(dp(1), PAITheme.CYAN);
+        return d;
+    }
+
+    private GradientDrawable buttonBackground() {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(PAITheme.PANEL_LIGHT);
+        d.setCornerRadius(dp(10));
+        d.setStroke(dp(1), PAITheme.ELECTRIC_BLUE);
+        return d;
+    }
+
     private Button button(String label) {
         Button b = new Button(this);
         b.setText(label);
         b.setTextColor(PAITheme.ICE_WHITE);
         b.setTextSize(12);
         b.setAllCaps(false);
-        b.setBackground(PAITheme.createButtonBackground());
+        b.setBackground(buttonBackground());
         return b;
     }
 
