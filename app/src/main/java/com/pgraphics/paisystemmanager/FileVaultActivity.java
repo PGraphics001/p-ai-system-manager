@@ -1,6 +1,8 @@
 package com.pgraphics.paisystemmanager;
 
 import androidx.fragment.app.FragmentActivity;
+import androidx.biometric.BiometricManager;
+import androidx.biometric.BiometricPrompt;
 
 import android.app.AlertDialog;
 import android.content.Intent;
@@ -80,6 +82,8 @@ public class FileVaultActivity extends FragmentActivity {
     private TextView statusText;
     private ProgressBar progressBar;
     private Button chooseButton;
+    private Button unlockButton;
+    private boolean vaultUnlocked = false;
     private String pendingRestoreId;
     private SecretKey vaultKey;
 
@@ -91,9 +95,9 @@ public class FileVaultActivity extends FragmentActivity {
 
         try {
             vaultKey = getOrCreateKey();
-            loadIndex();
             buildScreen();
-            renderEntries();
+            chooseButton.setEnabled(false);
+            authenticateVault();
         } catch (Exception error) {
             buildScreen();
             setBusy(false, "The secure vault could not be opened: " + safeMessage(error));
@@ -150,7 +154,16 @@ public class FileVaultActivity extends FragmentActivity {
         LinearLayout.LayoutParams chooseParams = fullWidth();
         chooseParams.topMargin = dp(14);
         body.addView(chooseButton, chooseParams);
-        chooseButton.setOnClickListener(v -> openFilePicker());
+        chooseButton.setOnClickListener(v -> {
+            if (vaultUnlocked) openFilePicker();
+            else toast("Unlock PAI File Vault first.");
+        });
+
+        unlockButton = button("UNLOCK VAULT");
+        LinearLayout.LayoutParams unlockParams = fullWidth();
+        unlockParams.topMargin = dp(8);
+        body.addView(unlockButton, unlockParams);
+        unlockButton.setOnClickListener(v -> authenticateVault());
 
         TextView security = text(
                 "SECURITY: AES-GCM encryption with an Android Keystore key. No broad storage permission is requested. Keep PAI installed and do not clear its app data while files remain in the vault.",
@@ -185,6 +198,62 @@ public class FileVaultActivity extends FragmentActivity {
         body.addView(listContainer, listParams);
 
         setContentView(root);
+    }
+
+    private void authenticateVault() {
+        if (vaultUnlocked) return;
+
+        int authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK
+                | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+        int availability = BiometricManager.from(this).canAuthenticate(authenticators);
+        if (availability != BiometricManager.BIOMETRIC_SUCCESS) {
+            setBusy(false, "PAI File Vault needs a phone screen lock or supported fingerprint/face unlock. Set one up in Android Settings, then tap UNLOCK VAULT.");
+            if (unlockButton != null) unlockButton.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        BiometricPrompt prompt = new BiometricPrompt(
+                this,
+                command -> runOnUiThread(command),
+                new BiometricPrompt.AuthenticationCallback() {
+                    @Override
+                    public void onAuthenticationSucceeded(
+                            BiometricPrompt.AuthenticationResult result) {
+                        super.onAuthenticationSucceeded(result);
+                        try {
+                            loadIndex();
+                            vaultUnlocked = true;
+                            chooseButton.setEnabled(true);
+                            unlockButton.setVisibility(View.GONE);
+                            renderEntries();
+                            setBusy(false, "Vault unlocked. Your encrypted files are ready.");
+                        } catch (Exception error) {
+                            vaultUnlocked = false;
+                            chooseButton.setEnabled(false);
+                            setBusy(false, "The encrypted vault index could not be opened: " + safeMessage(error));
+                        }
+                    }
+
+                    @Override
+                    public void onAuthenticationError(int errorCode, CharSequence errString) {
+                        super.onAuthenticationError(errorCode, errString);
+                        setBusy(false, "Vault remains locked. " + errString);
+                    }
+
+                    @Override
+                    public void onAuthenticationFailed() {
+                        super.onAuthenticationFailed();
+                        setBusy(false, "Authentication was not recognized. Try again.");
+                    }
+                });
+
+        BiometricPrompt.PromptInfo promptInfo =
+                new BiometricPrompt.PromptInfo.Builder()
+                        .setTitle("Unlock PAI File Vault")
+                        .setSubtitle("Use your fingerprint, face unlock, or phone screen lock")
+                        .setAllowedAuthenticators(authenticators)
+                        .build();
+        prompt.authenticate(promptInfo);
     }
 
     private void openFilePicker() {
