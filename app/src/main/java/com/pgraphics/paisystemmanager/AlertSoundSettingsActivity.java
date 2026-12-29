@@ -86,7 +86,7 @@ public class AlertSoundSettingsActivity extends Activity {
         Button reset = button("USE DEFAULT P AI SIREN");
         panel.addView(reset, paramsTop(8));
         reset.setOnClickListener(v -> {
-            releaseSavedAudioPermission(soundKey);
+            releaseSavedAudioPermission(soundKey, null);
             prefs.edit().putString(soundKey, AlertEffects.USE_PAI_SIREN).apply();
             Toast.makeText(this, "P AI siren selected.", Toast.LENGTH_SHORT).show();
             rebuild();
@@ -161,18 +161,19 @@ public class AlertSoundSettingsActivity extends Activity {
 
         String key = requestCode == REQUEST_INTRUDER_RINGTONE
                 ? AlertEffects.INTRUDER_SOUND : AlertEffects.FULL_CHARGE_SOUND;
-        releaseSavedAudioPermission(key);
+        releaseSavedAudioPermission(key, selected);
         prefs.edit().putString(key, selected.toString()).apply();
         Toast.makeText(this, "Music file saved for this alarm.", Toast.LENGTH_SHORT).show();
         buildScreen();
     }
 
     /** Release an old document grant when the user replaces or resets a custom track. */
-    private void releaseSavedAudioPermission(String preferenceKey) {
+    private void releaseSavedAudioPermission(String preferenceKey, Uri keepUri) {
         String previous = prefs.getString(preferenceKey, AlertEffects.USE_PAI_SIREN);
         if (previous == null || AlertEffects.USE_PAI_SIREN.equals(previous)) return;
         try {
             Uri oldUri = Uri.parse(previous);
+            if (oldUri.equals(keepUri)) return;
             if ("content".equalsIgnoreCase(oldUri.getScheme())) {
                 getContentResolver().releasePersistableUriPermission(
                         oldUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
