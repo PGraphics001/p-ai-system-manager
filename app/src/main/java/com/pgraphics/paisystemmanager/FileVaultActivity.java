@@ -271,6 +271,10 @@ public class FileVaultActivity extends FragmentActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_RESTORE_FILE && resultCode != RESULT_OK) {
+            pendingRestoreId = null;
+            return;
+        }
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
 
         if (requestCode == REQUEST_PICK_FILE) {
@@ -465,9 +469,10 @@ public class FileVaultActivity extends FragmentActivity {
                         "File restored and verified: " + item.optString("name") +
                         ". The encrypted vault copy has been kept."));
             } catch (Exception error) {
+                try { getContentResolver().delete(destination, null, null); } catch (Exception ignored) { }
                 runOnUiThread(() -> setBusy(false,
                         "Restore failed: " + safeMessage(error) +
-                        ". The encrypted vault copy has been kept."));
+                        ". The encrypted vault copy has been kept. Check the chosen destination for any incomplete output."));
             }
         });
     }
@@ -638,12 +643,37 @@ public class FileVaultActivity extends FragmentActivity {
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.ENCRYPT_MODE, vaultKey);
         byte[] encrypted = cipher.doFinal(array.toString().getBytes("UTF-8"));
-        File index = new File(vaultDirectory(), INDEX_FILE);
-        try (FileOutputStream output = new FileOutputStream(index)) {
+
+        File directory = vaultDirectory();
+        File index = new File(directory, INDEX_FILE);
+        File temporary = new File(directory, INDEX_FILE + ".tmp");
+        File backup = new File(directory, INDEX_FILE + ".bak");
+        if (backup.exists()) backup.delete();
+
+        try (FileOutputStream output = new FileOutputStream(temporary)) {
             output.write(cipher.getIV());
             output.write(encrypted);
             output.flush();
             output.getFD().sync();
+        }
+
+        boolean backedUp = false;
+        try {
+            if (index.exists()) {
+                if (!index.renameTo(backup)) {
+                    throw new java.io.IOException("Could not protect the previous vault index.");
+                }
+                backedUp = true;
+            }
+            if (!temporary.renameTo(index)) {
+                if (backedUp) backup.renameTo(index);
+                throw new java.io.IOException("Could not safely replace the vault index.");
+            }
+            if (backup.exists()) backup.delete();
+        } catch (Exception error) {
+            if (temporary.exists()) temporary.delete();
+            if (!index.exists() && backup.exists()) backup.renameTo(index);
+            throw error;
         }
     }
 
@@ -678,7 +708,7 @@ public class FileVaultActivity extends FragmentActivity {
     private void setBusy(boolean busy, String message) {
         if (statusText != null) statusText.setText(message);
         if (progressBar != null) progressBar.setVisibility(busy ? View.VISIBLE : View.GONE);
-        if (chooseButton != null) chooseButton.setEnabled(!busy);
+        if (chooseButton != null) chooseButton.setEnabled(!busy && vaultUnlocked);
         if (listContainer != null) {
             for (int i = 0; i < listContainer.getChildCount(); i++) {
                 listContainer.getChildAt(i).setEnabled(!busy);
