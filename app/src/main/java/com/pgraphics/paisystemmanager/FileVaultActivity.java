@@ -527,23 +527,28 @@ public class FileVaultActivity extends FragmentActivity {
 
     private void deleteVaultCopy(JSONObject item) {
         worker.execute(() -> {
-            String id = item.optString("id");
-            File file = new File(vaultDirectory(), id + ".vault");
-            boolean deleted = !file.exists() || file.delete();
-            runOnUiThread(() -> {
-                if (deleted) {
-                    entries.remove(item);
-                    try {
-                        saveIndex();
-                        renderEntries();
-                        setBusy(false, "Encrypted copy removed from PAI File Vault.");
-                    } catch (Exception error) {
-                        setBusy(false, "The vault index could not be updated. Reopen the vault and check the entry.");
+            try {
+                String id = item.optString("id");
+                File file = new File(vaultDirectory(), id + ".vault");
+                boolean deleted = !file.exists() || file.delete();
+                runOnUiThread(() -> {
+                    if (deleted) {
+                        entries.remove(item);
+                        try {
+                            saveIndex();
+                            renderEntries();
+                            setBusy(false, "Encrypted copy removed from PAI File Vault.");
+                        } catch (Exception error) {
+                            setBusy(false, "The vault index could not be updated. Reopen the vault and check the entry.");
+                        }
+                    } else {
+                        setBusy(false, "PAI could not delete that encrypted file.");
                     }
-                } else {
-                    setBusy(false, "PAI could not delete that encrypted file.");
-                }
-            });
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> setBusy(false,
+                        "PAI could not remove the encrypted copy: " + safeMessage(error)));
+            }
         });
     }
 
