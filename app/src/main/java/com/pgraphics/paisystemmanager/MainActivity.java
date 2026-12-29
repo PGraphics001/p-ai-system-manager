@@ -623,6 +623,16 @@ public class MainActivity extends FragmentActivity {
         appManagerParams.topMargin = dp(10);
         contentContainer.addView(appManagerCard, appManagerParams);
 
+        // Secure storage for user-selected files, encrypted inside PAI's private storage.
+        View fileVaultCard = createFeatureCard(
+                "▣", "PAI File Vault",
+                "Encrypt, hide and restore your private files",
+                PAITheme.CYAN, () -> startActivity(new Intent(this, FileVaultActivity.class)));
+        LinearLayout.LayoutParams fileVaultParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        fileVaultParams.topMargin = dp(10);
+        contentContainer.addView(fileVaultCard, fileVaultParams);
+
     }
 
     /**
