@@ -5,7 +5,6 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -78,15 +77,16 @@ public class AlertSoundSettingsActivity extends Activity {
         String flashKey = intruder ? AlertEffects.INTRUDER_FLASH : AlertEffects.FULL_CHARGE_FLASH;
         String saved = prefs.getString(soundKey, AlertEffects.USE_PAI_SIREN);
         panel.addView(text("CURRENT SOUND: " + (AlertEffects.USE_PAI_SIREN.equals(saved)
-                ? "P AI SIREN" : "CUSTOM RINGTONE"), 12, PAITheme.ICE_WHITE, true), paramsTop(8));
+                ? "P AI SIREN" : "CUSTOM MUSIC FILE"), 12, PAITheme.ICE_WHITE, true), paramsTop(8));
 
-        Button choose = button("CHOOSE RINGTONE");
+        Button choose = button("CHOOSE MUSIC FILE");
         panel.addView(choose, paramsTop(9));
         choose.setOnClickListener(v -> chooseRingtone(intruder));
 
         Button reset = button("USE DEFAULT P AI SIREN");
         panel.addView(reset, paramsTop(8));
         reset.setOnClickListener(v -> {
+            releaseSavedAudioPermission(soundKey);
             prefs.edit().putString(soundKey, AlertEffects.USE_PAI_SIREN).apply();
             Toast.makeText(this, "P AI siren selected.", Toast.LENGTH_SHORT).show();
             rebuild();
@@ -114,37 +114,71 @@ public class AlertSoundSettingsActivity extends Activity {
         buildScreen();
     }
 
+    /**
+     * Use Android's document picker so the user can select normal music files.
+     * The persistable URI grant keeps the selected track readable after P AI closes
+     * and after a device restart.
+     */
     private void chooseRingtone(boolean intruder) {
-        Intent intent = new Intent(RingtoneManager.ACTION_RINGTONE_PICKER);
-        intent.putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM);
-        intent.putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE,
-                intruder ? "Choose Intruder Alert Sound" : "Choose Full-Charge Alarm Sound");
-        intent.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, false);
-        intent.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false);
-        String key = intruder ? AlertEffects.INTRUDER_SOUND : AlertEffects.FULL_CHARGE_SOUND;
-        String current = prefs.getString(key, AlertEffects.USE_PAI_SIREN);
-        if (!AlertEffects.USE_PAI_SIREN.equals(current)) {
-            intent.putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(current));
-        }
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("audio/*");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        intent.putExtra(Intent.EXTRA_TITLE,
+                intruder ? "Choose Intruder Alert Music" : "Choose Full-Charge Alarm Music");
         startActivityForResult(intent, intruder
                 ? REQUEST_INTRUDER_RINGTONE : REQUEST_FULL_CHARGE_RINGTONE);
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_FULL_CHARGE_RINGTONE
+                && requestCode != REQUEST_INTRUDER_RINGTONE) return;
         if (resultCode != RESULT_OK || data == null) return;
-        if (requestCode == REQUEST_FULL_CHARGE_RINGTONE
-                || requestCode == REQUEST_INTRUDER_RINGTONE) {
-            Uri selected = data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
-            if (selected == null) {
-                Toast.makeText(this, "No ringtone selected. Your current sound was kept.", Toast.LENGTH_SHORT).show();
-                return;
+
+        Uri selected = data.getData();
+        if (selected == null || !"content".equalsIgnoreCase(selected.getScheme())) {
+            Toast.makeText(this, "Please choose an audio file from the music or files picker.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        int grantedFlags = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
+        if (grantedFlags == 0) {
+            Toast.makeText(this, "Android did not grant access to that audio file. Please choose it again.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        try {
+            getContentResolver().takePersistableUriPermission(selected, grantedFlags);
+        } catch (SecurityException e) {
+            Toast.makeText(this, "P AI could not keep access to that music file. Please choose it from the Android Files picker.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        String key = requestCode == REQUEST_INTRUDER_RINGTONE
+                ? AlertEffects.INTRUDER_SOUND : AlertEffects.FULL_CHARGE_SOUND;
+        releaseSavedAudioPermission(key);
+        prefs.edit().putString(key, selected.toString()).apply();
+        Toast.makeText(this, "Music file saved for this alarm.", Toast.LENGTH_SHORT).show();
+        buildScreen();
+    }
+
+    /** Release an old document grant when the user replaces or resets a custom track. */
+    private void releaseSavedAudioPermission(String preferenceKey) {
+        String previous = prefs.getString(preferenceKey, AlertEffects.USE_PAI_SIREN);
+        if (previous == null || AlertEffects.USE_PAI_SIREN.equals(previous)) return;
+        try {
+            Uri oldUri = Uri.parse(previous);
+            if ("content".equalsIgnoreCase(oldUri.getScheme())) {
+                getContentResolver().releasePersistableUriPermission(
+                        oldUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
             }
-            String key = requestCode == REQUEST_INTRUDER_RINGTONE
-                    ? AlertEffects.INTRUDER_SOUND : AlertEffects.FULL_CHARGE_SOUND;
-            prefs.edit().putString(key, selected.toString()).apply();
-            Toast.makeText(this, "Alarm ringtone saved.", Toast.LENGTH_SHORT).show();
-            buildScreen();
+        } catch (Exception ignored) {
+            // A missing or already-released grant must not block changing the alarm sound.
         }
     }
 
