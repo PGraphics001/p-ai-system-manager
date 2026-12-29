@@ -84,6 +84,11 @@
             android:name=".MainActivity"
             android:exported="false" />
 
+        <!-- Encrypted private file vault -->
+        <activity
+            android:name=".FileVaultActivity"
+            android:exported="false" />
+
         <!-- Shared sound and flashlight preferences for P AI alarms -->
         <activity
             android:name=".AlertSoundSettingsActivity"
