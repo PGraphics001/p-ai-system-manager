@@ -847,7 +847,6 @@ public class MainActivity extends FragmentActivity {
 
         addBottomItem(navigation, "⌂", "Home", true, this::showDashboard);
         addBottomItem(navigation, "◌", "Chat", false, this::openChat);
-        addBottomItem(navigation, "◷", "History", false, this::openChatHistory);
         addBottomItem(navigation, "⌑", "Intruder", false,
                 () -> startActivity(new Intent(this, AntiTheftActivity.class)));
         addBottomItem(navigation, "⋯", "More", false, this::showNavigationDrawer);
@@ -856,16 +855,6 @@ public class MainActivity extends FragmentActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(66)));
     }
 
-    private void openChatHistory() {
-        try {
-            Intent intent = new Intent();
-            intent.setClassName(this, getPackageName() + ".ChatActivity");
-            intent.putExtra("open_history", true);
-            startActivity(intent);
-        } catch (Exception exception) {
-            showMessage("P AI conversation history could not be opened.");
-        }
-    }
 
     private void addBottomItem(
             LinearLayout parent,
