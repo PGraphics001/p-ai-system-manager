@@ -251,6 +251,7 @@ public class FileVaultActivity extends FragmentActivity {
                 item.put("sha256", expectedHash);
                 item.put("created", System.currentTimeMillis());
 
+                final File verifiedStoredFile = stored;
                 runOnUiThread(() -> {
                     try {
                         entries.add(item);
@@ -260,7 +261,7 @@ public class FileVaultActivity extends FragmentActivity {
                         askToRemoveOriginal(source, displayName);
                     } catch (Exception saveError) {
                         entries.remove(item);
-                        stored.delete();
+                        verifiedStoredFile.delete();
                         setBusy(false, "The file was encrypted, but the vault index could not be saved. Nothing was removed from the original location.");
                     }
                 });
