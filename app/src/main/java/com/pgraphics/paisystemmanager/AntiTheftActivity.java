@@ -76,7 +76,7 @@ public class AntiTheftActivity extends Activity {
 
         Button pinButton = button("SET OR CHANGE SECURITY PIN");
         panel.addView(pinButton, paramsTop(16));
-        pinButton.setOnClickListener(v -> { if (prefs.getBoolean("armed", false)) { Toast.makeText(this, "Disarm protection with your current PIN before changing it.", Toast.LENGTH_LONG).show(); } else { setPin(); } });
+        pinButton.setOnClickListener(v -> { if (prefs.getBoolean("armed", false)) { PAIToast.makeText(this, "Disarm protection with your current PIN before changing it.", Toast.LENGTH_LONG).show(); } else { setPin(); } });
 
         Button armButton = button(prefs.getBoolean("armed", false) ? "DISARM PROTECTION" : "ARM MY PHONE");
         panel.addView(armButton, paramsTop(10));
@@ -85,7 +85,7 @@ public class AntiTheftActivity extends Activity {
                 verifyPinThenDisarm();
             } else {
                 if (!hasPin()) {
-                    Toast.makeText(this, "Set your Anti-Theft PIN before arming.", Toast.LENGTH_LONG).show();
+                    PAIToast.makeText(this, "Set your Anti-Theft PIN before arming.", Toast.LENGTH_LONG).show();
                     setPin();
                     return;
                 }
@@ -98,7 +98,7 @@ public class AntiTheftActivity extends Activity {
         panel.addView(testButton, paramsTop(10));
         testButton.setOnClickListener(v -> {
             if (!hasPin()) {
-                Toast.makeText(this, "Set your Anti-Theft PIN first.", Toast.LENGTH_LONG).show();
+                PAIToast.makeText(this, "Set your Anti-Theft PIN first.", Toast.LENGTH_LONG).show();
                 setPin();
                 return;
             }
@@ -167,7 +167,7 @@ public class AntiTheftActivity extends Activity {
                     if (manager != null && manager.isAdminActive(intruderAdminComponent())) {
                         manager.removeActiveAdmin(intruderAdminComponent());
                     }
-                    Toast.makeText(this, "Failed-unlock monitoring disabled.", Toast.LENGTH_SHORT).show();
+                    PAIToast.makeText(this, "Failed-unlock monitoring disabled.", Toast.LENGTH_SHORT).show();
                     buildScreen();
                 })
                 .setNegativeButton("CANCEL", null)
@@ -234,14 +234,14 @@ public class AntiTheftActivity extends Activity {
                     String a = first.getText().toString();
                     String b = second.getText().toString();
                     if (!a.matches("[0-9]{4,8}") || !a.equals(b)) {
-                        Toast.makeText(this, "PINs must match and contain 4–8 digits.", Toast.LENGTH_LONG).show();
+                        PAIToast.makeText(this, "PINs must match and contain 4–8 digits.", Toast.LENGTH_LONG).show();
                         return;
                     }
                     byte[] salt = new byte[16];
                     new SecureRandom().nextBytes(salt);
                     prefs.edit().putString("pin_salt", hex(salt))
                             .putString("pin_hash", hash(a, salt)).apply();
-                    Toast.makeText(this, "Anti-Theft PIN saved on this device.", Toast.LENGTH_SHORT).show();
+                    PAIToast.makeText(this, "Anti-Theft PIN saved on this device.", Toast.LENGTH_SHORT).show();
                 }).setNegativeButton("CANCEL", null).show();
     }
 
@@ -256,10 +256,10 @@ public class AntiTheftActivity extends Activity {
                         intent.setAction(AntiTheftService.ACTION_DISARM);
                         startService(intent);
                         prefs.edit().putBoolean("armed", false).apply();
-                        Toast.makeText(this, "Anti-Theft protection disarmed.", Toast.LENGTH_SHORT).show();
+                        PAIToast.makeText(this, "Anti-Theft protection disarmed.", Toast.LENGTH_SHORT).show();
                         buildScreen();
                     } else {
-                        Toast.makeText(this, "Incorrect PIN. Protection remains armed.", Toast.LENGTH_LONG).show();
+                        PAIToast.makeText(this, "Incorrect PIN. Protection remains armed.", Toast.LENGTH_LONG).show();
                     }
                 }).setNegativeButton("CANCEL", null).show();
     }
@@ -283,7 +283,7 @@ public class AntiTheftActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         if (requestCode == REQUEST_NOTIFICATIONS) {
             if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) armNow();
-            else Toast.makeText(this, "Notifications are needed to show protection status.", Toast.LENGTH_LONG).show();
+            else PAIToast.makeText(this, "Notifications are needed to show protection status.", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -292,7 +292,7 @@ public class AntiTheftActivity extends Activity {
         Intent intent = new Intent(this, AntiTheftService.class);
         intent.setAction(AntiTheftService.ACTION_ARM);
         startServiceCompat(intent);
-        Toast.makeText(this, "P AI Anti-Theft protection armed.", Toast.LENGTH_SHORT).show();
+        PAIToast.makeText(this, "P AI Anti-Theft protection armed.", Toast.LENGTH_SHORT).show();
         buildScreen();
     }
 
