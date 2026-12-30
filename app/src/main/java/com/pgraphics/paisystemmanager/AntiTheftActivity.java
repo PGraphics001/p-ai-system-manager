@@ -57,6 +57,12 @@ public class AntiTheftActivity extends Activity {
         root.addView(text("Protect your phone with on-device movement and charger alerts.", 13,
                 PAITheme.ICE_WHITE, false), paramsTop(8));
 
+        IntruderRunnerView runner = new IntruderRunnerView(this);
+        runner.setArmed(prefs.getBoolean("armed", false));
+        LinearLayout.LayoutParams runnerParams = paramsTop(16);
+        runnerParams.height = dp(238);
+        root.addView(runner, runnerParams);
+
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(15), dp(15), dp(15), dp(15));
