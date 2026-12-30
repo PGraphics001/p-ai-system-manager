@@ -92,6 +92,7 @@ public class FileVaultActivity extends FragmentActivity {
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(COLOR_BG);
         getWindow().setNavigationBarColor(COLOR_BG);
+        clearStalePreviewFiles();
 
         try {
             vaultKey = getOrCreateKey();
@@ -498,6 +499,15 @@ public class FileVaultActivity extends FragmentActivity {
             }
         }
         return total;
+    }
+
+    private void clearStalePreviewFiles() {
+        File directory = new File(getCacheDir(), "pai_vault_preview");
+        File[] files = directory.listFiles();
+        if (files == null) return;
+        for (File file : files) {
+            if (file.isFile()) file.delete();
+        }
     }
 
     private void previewFile(JSONObject item) {
