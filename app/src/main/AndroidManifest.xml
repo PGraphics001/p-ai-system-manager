@@ -84,6 +84,11 @@
             android:name=".MainActivity"
             android:exported="false" />
 
+        <!-- Private in-app preview for decrypted vault files -->
+        <activity
+            android:name=".VaultPreviewActivity"
+            android:exported="false" />
+
         <!-- Encrypted private file vault -->
         <activity
             android:name=".FileVaultActivity"
