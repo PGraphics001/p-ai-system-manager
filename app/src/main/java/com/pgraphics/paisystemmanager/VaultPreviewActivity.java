@@ -51,7 +51,7 @@ public class VaultPreviewActivity extends Activity {
         String name = getIntent().getStringExtra(EXTRA_FILE_NAME);
         String mime = getIntent().getStringExtra(EXTRA_MIME_TYPE);
         if (path == null || name == null || mime == null) {
-            Toast.makeText(this, "Preview details are missing.", Toast.LENGTH_LONG).show();
+            PAIToast.makeText(this, "Preview details are missing.", Toast.LENGTH_LONG).show();
             finish();
             return;
         }
@@ -65,7 +65,7 @@ public class VaultPreviewActivity extends Activity {
             }
             buildScreen(name, mime);
         } catch (Exception error) {
-            Toast.makeText(this, "PAI could not open this preview.", Toast.LENGTH_LONG).show();
+            PAIToast.makeText(this, "PAI could not open this preview.", Toast.LENGTH_LONG).show();
             finish();
         }
     }
@@ -218,7 +218,7 @@ public class VaultPreviewActivity extends Activity {
             pdfImage.setImageBitmap(bitmap);
             pageLabel.setText((pageIndex + 1) + " / " + pdfRenderer.getPageCount());
         } catch (Exception error) {
-            Toast.makeText(this, "Could not render this PDF page.", Toast.LENGTH_SHORT).show();
+            PAIToast.makeText(this, "Could not render this PDF page.", Toast.LENGTH_SHORT).show();
         }
     }
 
