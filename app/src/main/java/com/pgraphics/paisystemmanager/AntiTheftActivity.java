@@ -63,6 +63,39 @@ public class AntiTheftActivity extends Activity {
         panel.setBackground(panelBackground());
         root.addView(panel, paramsTop(18));
 
+        LinearLayout runnerCard = new LinearLayout(this);
+        runnerCard.setOrientation(LinearLayout.VERTICAL);
+        runnerCard.setPadding(dp(12), dp(12), dp(12), dp(10));
+        GradientDrawable runnerBackground = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[] { Color.rgb(10, 43, 72), Color.rgb(7, 24, 45) });
+        runnerBackground.setCornerRadius(dp(15));
+        runnerBackground.setStroke(dp(1), Color.rgb(0, 177, 224));
+        runnerCard.setBackground(runnerBackground);
+        panel.addView(runnerCard, paramsTop(2));
+
+        LinearLayout runnerHeading = new LinearLayout(this);
+        runnerHeading.setGravity(Gravity.CENTER_VERTICAL);
+        runnerHeading.setOrientation(LinearLayout.HORIZONTAL);
+        TextView runnerTitle = text("INTRUDER WATCH", 13, PAITheme.CYAN, true);
+        runnerHeading.addView(runnerTitle, new LinearLayout.LayoutParams(
+                0, -2, 1f));
+        TextView liveLabel = text("● LIVE", 10, Color.rgb(92, 224, 174), true);
+        runnerHeading.addView(liveLabel);
+        runnerCard.addView(runnerHeading);
+
+        TextView runnerCaption = text(
+                "A little movement, a serious protection system.", 11,
+                PAITheme.MUTED, false);
+        runnerCaption.setPadding(0, dp(3), 0, dp(4));
+        runnerCard.addView(runnerCaption);
+
+        RunnerAnimationView runnerAnimation = new RunnerAnimationView(this);
+        runnerAnimation.setContentDescription(
+                "Animated cartoon intruder running in place");
+        runnerCard.addView(runnerAnimation, new LinearLayout.LayoutParams(
+                -1, dp(142)));
+
         status = text("", 14, PAITheme.SUCCESS, true);
         panel.addView(status);
         panel.addView(text("Detection options", 13, PAITheme.CYAN, true), paramsTop(14));
