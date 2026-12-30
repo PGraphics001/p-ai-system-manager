@@ -255,7 +255,7 @@ public class AntiTheftActivity extends Activity {
         EditText entry = pinInput("Enter your Anti-Theft PIN");
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Confirm it's you")
-                .setView(entry)
+                .setView(PAIPasswordInput.wrap(this, entry))
                 .setPositiveButton("DISARM", (d, w) -> {
                     byte[] salt = fromHex(prefs.getString("pin_salt", ""));
                     if (salt != null && constantEquals(hash(entry.getText().toString(), salt),
@@ -330,7 +330,7 @@ public class AntiTheftActivity extends Activity {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(dp(12), dp(8), dp(12), dp(4));
-        layout.addView(input);
+        layout.addView(PAIPasswordInput.wrap(this, input), paramsTop(2));
         return layout;
     }
 
