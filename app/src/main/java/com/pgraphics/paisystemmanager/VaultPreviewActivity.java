@@ -212,7 +212,9 @@ public class VaultPreviewActivity extends Activity {
                     Math.max(1, (int) (page.getWidth() * scale)),
                     Math.max(1, (int) (page.getHeight() * scale)),
                     Bitmap.Config.ARGB_8888);
-            page.render(bitmap, null, new Matrix(), PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+            Matrix transform = new Matrix();
+            transform.setScale(scale, scale);
+            page.render(bitmap, null, transform, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
             pdfImage.setImageBitmap(bitmap);
             pageLabel.setText((pageIndex + 1) + " / " + pdfRenderer.getPageCount());
         } catch (Exception error) {
