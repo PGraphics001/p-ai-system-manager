@@ -1015,7 +1015,7 @@ public class AuthActivity extends FragmentActivity {
             message = "Something went wrong. Please try again.";
         }
 
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        PAIToast.makeText(this, message, Toast.LENGTH_LONG).show();
     }
 
     // =========================================================
