@@ -88,7 +88,7 @@ public class AlertSoundSettingsActivity extends Activity {
         reset.setOnClickListener(v -> {
             releaseSavedAudioPermission(soundKey, null);
             prefs.edit().putString(soundKey, AlertEffects.USE_PAI_SIREN).apply();
-            Toast.makeText(this, "P AI siren selected.", Toast.LENGTH_SHORT).show();
+            PAIToast.makeText(this, "P AI siren selected.", Toast.LENGTH_SHORT).show();
             rebuild();
         });
 
@@ -139,14 +139,14 @@ public class AlertSoundSettingsActivity extends Activity {
 
         Uri selected = data.getData();
         if (selected == null || !"content".equalsIgnoreCase(selected.getScheme())) {
-            Toast.makeText(this, "Please choose an audio file from the music or files picker.",
+            PAIToast.makeText(this, "Please choose an audio file from the music or files picker.",
                     Toast.LENGTH_LONG).show();
             return;
         }
 
         int grantedFlags = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
         if (grantedFlags == 0) {
-            Toast.makeText(this, "Android did not grant access to that audio file. Please choose it again.",
+            PAIToast.makeText(this, "Android did not grant access to that audio file. Please choose it again.",
                     Toast.LENGTH_LONG).show();
             return;
         }
@@ -154,7 +154,7 @@ public class AlertSoundSettingsActivity extends Activity {
         try {
             getContentResolver().takePersistableUriPermission(selected, grantedFlags);
         } catch (SecurityException e) {
-            Toast.makeText(this, "P AI could not keep access to that music file. Please choose it from the Android Files picker.",
+            PAIToast.makeText(this, "P AI could not keep access to that music file. Please choose it from the Android Files picker.",
                     Toast.LENGTH_LONG).show();
             return;
         }
@@ -163,7 +163,7 @@ public class AlertSoundSettingsActivity extends Activity {
                 ? AlertEffects.INTRUDER_SOUND : AlertEffects.FULL_CHARGE_SOUND;
         releaseSavedAudioPermission(key, selected);
         prefs.edit().putString(key, selected.toString()).apply();
-        Toast.makeText(this, "Music file saved for this alarm.", Toast.LENGTH_SHORT).show();
+        PAIToast.makeText(this, "Music file saved for this alarm.", Toast.LENGTH_SHORT).show();
         buildScreen();
     }
 
@@ -188,7 +188,7 @@ public class AlertSoundSettingsActivity extends Activity {
                 && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.CAMERA}, REQUEST_CAMERA_PERMISSION);
         } else {
-            Toast.makeText(this, "Flashlight access is already available.", Toast.LENGTH_SHORT).show();
+            PAIToast.makeText(this, "Flashlight access is already available.", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -199,7 +199,7 @@ public class AlertSoundSettingsActivity extends Activity {
             if (granted) {
                 if (pendingPermissionChoice == 1) prefs.edit().putBoolean(AlertEffects.FULL_CHARGE_FLASH, true).apply();
                 if (pendingPermissionChoice == 2) prefs.edit().putBoolean(AlertEffects.INTRUDER_FLASH, true).apply();
-                Toast.makeText(this, "Flashlight access granted.", Toast.LENGTH_SHORT).show();
+                PAIToast.makeText(this, "Flashlight access granted.", Toast.LENGTH_SHORT).show();
                 buildScreen();
             } else {
                 if (pendingPermissionChoice == 1) {
@@ -210,7 +210,7 @@ public class AlertSoundSettingsActivity extends Activity {
                     prefs.edit().putBoolean(AlertEffects.INTRUDER_FLASH, false).apply();
                     if (intruderFlash != null) intruderFlash.setChecked(false);
                 }
-                Toast.makeText(this, "Flashlight permission was not granted. Alarm sound will still work.", Toast.LENGTH_LONG).show();
+                PAIToast.makeText(this, "Flashlight permission was not granted. Alarm sound will still work.", Toast.LENGTH_LONG).show();
             }
             pendingPermissionChoice = 0;
         }
