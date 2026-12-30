@@ -56,9 +56,9 @@ public final class IntruderRunnerView extends View {
         if (w <= 0 || h <= 0) return;
         float s = density;
         float left = 1f * s, top = 1f * s, right = w - s, bottom = h - s;
-        float cyan = PAITheme.CYAN;
-        float blue = PAITheme.ELECTRIC_BLUE;
-        float white = PAITheme.ICE_WHITE;
+        int cyan = 0xFF00C8F5;
+        int blue = 0xFF2C9EFF;
+        int white = 0xFFEAF6FF;
 
         paint.setShader(null);
         paint.setStyle(Paint.Style.FILL);
