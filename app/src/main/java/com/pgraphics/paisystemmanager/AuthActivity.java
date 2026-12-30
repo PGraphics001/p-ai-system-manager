@@ -388,8 +388,8 @@ public class AuthActivity extends FragmentActivity {
 
         form.addView(nameInput);
         form.addView(emailInput);
-        form.addView(passwordInput);
-        form.addView(confirmPasswordInput);
+        form.addView(PAIPasswordInput.wrap(this, passwordInput));
+        form.addView(PAIPasswordInput.wrap(this, confirmPasswordInput));
 
         forgotPassword = new TextView(this);
         forgotPassword.setText("Forgot password?");

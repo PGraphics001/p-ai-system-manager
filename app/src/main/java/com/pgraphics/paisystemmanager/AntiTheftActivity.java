@@ -228,8 +228,10 @@ public class AntiTheftActivity extends Activity {
         EditText first = pinInput("Create a 4–8 digit PIN");
         LinearLayout layout = dialogLayout(first);
         EditText second = pinInput("Confirm your PIN");
-        layout.addView(second, paramsTop(10));
-        new AlertDialog.Builder(this).setTitle("Set Anti-Theft PIN").setView(layout)
+        layout.addView(PAIPasswordInput.wrap(this, second), paramsTop(10));
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Set Anti-Theft PIN")
+                .setView(layout)
                 .setPositiveButton("SAVE PIN", (d, w) -> {
                     String a = first.getText().toString();
                     String b = second.getText().toString();
@@ -242,12 +244,18 @@ public class AntiTheftActivity extends Activity {
                     prefs.edit().putString("pin_salt", hex(salt))
                             .putString("pin_hash", hash(a, salt)).apply();
                     PAIToast.makeText(this, "Anti-Theft PIN saved on this device.", Toast.LENGTH_SHORT).show();
-                }).setNegativeButton("CANCEL", null).show();
+                })
+                .setNegativeButton("CANCEL", null)
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, false);
     }
 
     private void verifyPinThenDisarm() {
         EditText entry = pinInput("Enter your Anti-Theft PIN");
-        new AlertDialog.Builder(this).setTitle("Confirm it's you").setView(entry)
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Confirm it's you")
+                .setView(PAIPasswordInput.wrap(this, entry))
                 .setPositiveButton("DISARM", (d, w) -> {
                     byte[] salt = fromHex(prefs.getString("pin_salt", ""));
                     if (salt != null && constantEquals(hash(entry.getText().toString(), salt),
@@ -261,7 +269,11 @@ public class AntiTheftActivity extends Activity {
                     } else {
                         PAIToast.makeText(this, "Incorrect PIN. Protection remains armed.", Toast.LENGTH_LONG).show();
                     }
-                }).setNegativeButton("CANCEL", null).show();
+                })
+                .setNegativeButton("CANCEL", null)
+                .create();
+        dialog.show();
+        PAITheme.styleDialog(dialog, false);
     }
 
     private void saveOptions() {
@@ -309,6 +321,8 @@ public class AntiTheftActivity extends Activity {
         input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         input.setTextColor(PAITheme.ICE_WHITE);
         input.setHintTextColor(PAITheme.MUTED);
+        input.setBackgroundTintList(android.content.res.ColorStateList.valueOf(PAITheme.CYAN));
+        input.setPadding(dp(10), dp(12), dp(10), dp(12));
         return input;
     }
 
@@ -316,7 +330,7 @@ public class AntiTheftActivity extends Activity {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(dp(12), dp(8), dp(12), dp(4));
-        layout.addView(input);
+        layout.addView(PAIPasswordInput.wrap(this, input), paramsTop(2));
         return layout;
     }
 
