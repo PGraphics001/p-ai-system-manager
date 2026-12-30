@@ -226,12 +226,12 @@ public class MainActivity extends FragmentActivity {
                     if (clipboard != null) {
                         clipboard.setPrimaryClip(ClipData.newPlainText(
                                 "P AI startup diagnostic", startupFailureDetails));
-                        Toast.makeText(this, "Diagnostic copied. Review it for private information before sharing.",
+                        PAIToast.makeText(this, "Diagnostic copied. Review it for private information before sharing.",
                                 Toast.LENGTH_LONG).show();
                     }
                 } catch (Exception copyError) {
                     Log.e(STARTUP_DIAGNOSTIC_TAG, "Could not copy startup diagnostic", copyError);
-                    Toast.makeText(this, "Unable to copy diagnostic details.",
+                    PAIToast.makeText(this, "Unable to copy diagnostic details.",
                             Toast.LENGTH_SHORT).show();
                 }
             });
@@ -1017,7 +1017,7 @@ public class MainActivity extends FragmentActivity {
 
         } catch (Exception e) {
 
-            Toast.makeText(
+            PAIToast.makeText(
                     this,
                     "P AI Chat could not be opened. Please try again.",
                     Toast.LENGTH_LONG
@@ -1840,7 +1840,7 @@ public class MainActivity extends FragmentActivity {
             status.setTextColor(newState ? GREEN : MUTED);
             toggle.setText(newState
                     ? "DISABLE MONITORING" : "ENABLE FULL-CHARGE ALARM");
-            Toast.makeText(this, newState
+            PAIToast.makeText(this, newState
                     ? "P AI full-charge monitoring enabled."
                     : "P AI full-charge monitoring disabled.",
                     Toast.LENGTH_SHORT).show();
@@ -1867,7 +1867,7 @@ public class MainActivity extends FragmentActivity {
                 return;
             }
             startFullChargeAlarmService(FullChargeAlarmService.ACTION_TEST);
-            Toast.makeText(this, "Testing the offline alarm sound.", Toast.LENGTH_SHORT).show();
+            PAIToast.makeText(this, "Testing the offline alarm sound.", Toast.LENGTH_SHORT).show();
         });
 
         TextView stop = createText("STOP ALARM", 11, WHITE, true);
@@ -1930,7 +1930,7 @@ public class MainActivity extends FragmentActivity {
             settingsIntent.setData(android.net.Uri.parse("package:" + getPackageName()));
             startActivity(settingsIntent);
         } catch (Exception exception) {
-            Toast.makeText(this,
+            PAIToast.makeText(this,
                     "Unable to open P AI app settings on this device.",
                     Toast.LENGTH_LONG).show();
             android.util.Log.e("PAI_CHARGE_ALARM",
@@ -1974,16 +1974,16 @@ public class MainActivity extends FragmentActivity {
             if (FullChargeAlarmService.ACTION_ENABLE.equals(action)) {
                 buildDashboard();
                 updateDeviceInformation();
-                Toast.makeText(this,
+                PAIToast.makeText(this,
                         "P AI full-charge monitoring enabled.",
                         Toast.LENGTH_SHORT).show();
             } else if (FullChargeAlarmService.ACTION_TEST.equals(action)) {
-                Toast.makeText(this,
+                PAIToast.makeText(this,
                         "Testing the offline alarm sound.",
                         Toast.LENGTH_SHORT).show();
             }
         } else {
-            Toast.makeText(this,
+            PAIToast.makeText(this,
                     "Allow P AI notifications to use the full-charge monitor reliably.",
                     Toast.LENGTH_LONG).show();
         }
@@ -2002,7 +2002,7 @@ public class MainActivity extends FragmentActivity {
                 startService(serviceIntent);
             }
         } catch (Exception exception) {
-            Toast.makeText(this,
+            PAIToast.makeText(this,
                     "Unable to start battery monitoring. Check P AI background permissions.",
                     Toast.LENGTH_LONG).show();
             android.util.Log.e("PAI_CHARGE_ALARM",
@@ -2237,7 +2237,7 @@ public class MainActivity extends FragmentActivity {
                     preferences.edit().putString("theme_mode", mode).apply();
                     created.dismiss();
                     openChat();
-                    Toast.makeText(this, "Chat appearance updated.",
+                    PAIToast.makeText(this, "Chat appearance updated.",
                             Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton("CANCEL", null)
@@ -2317,7 +2317,7 @@ public class MainActivity extends FragmentActivity {
             sessionManager = AuthSessionManager.getInstance(this);
         }
 
-        Toast.makeText(this, "Loading account details...", Toast.LENGTH_SHORT).show();
+        PAIToast.makeText(this, "Loading account details...", Toast.LENGTH_SHORT).show();
 
         sessionManager.getSavedAccount(result -> {
             if (isFinishing() || isDestroyed()) return;
@@ -2492,7 +2492,7 @@ public class MainActivity extends FragmentActivity {
                     ? "You have been signed out."
                     : "Your local session has been cleared. Please sign in again.";
 
-            Toast.makeText(
+            PAIToast.makeText(
                     MainActivity.this,
                     message,
                     Toast.LENGTH_LONG
@@ -2858,7 +2858,7 @@ public class MainActivity extends FragmentActivity {
                     exception);
         }
 
-        Toast.makeText(this, "Analysing the selected folder. Please wait.",
+        PAIToast.makeText(this, "Analysing the selected folder. Please wait.",
                 Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             StorageScanResult result = scanSelectedStorageTree(treeUri);
@@ -3383,7 +3383,7 @@ public class MainActivity extends FragmentActivity {
 
     private void showMessage(String message) {
 
-        Toast.makeText(
+        PAIToast.makeText(
                 this,
                 message,
                 Toast.LENGTH_LONG

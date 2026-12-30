@@ -571,7 +571,7 @@ public class ChatActivity extends Activity {
     private void signOutFromChatDrawer() {
         if (signingOutFromDrawer) return;
         signingOutFromDrawer = true;
-        Toast.makeText(this, "Signing out securely...", Toast.LENGTH_SHORT).show();
+        PAIToast.makeText(this, "Signing out securely...", Toast.LENGTH_SHORT).show();
 
         AuthSessionManager.getInstance(this).signOut(result -> {
             if (isFinishing() || isDestroyed()) return;
@@ -579,7 +579,7 @@ public class ChatActivity extends Activity {
             String message = result != null && result.success
                     ? "You have been signed out."
                     : "Your local session has been cleared. Please sign in again.";
-            Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+            PAIToast.makeText(this, message, Toast.LENGTH_LONG).show();
 
             Intent intent = new Intent(this, AuthActivity.class);
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
@@ -885,7 +885,7 @@ public class ChatActivity extends Activity {
             if (result == null || !result.success
                     || result.userId == null
                     || !result.userId.matches("[A-Za-z0-9-]{1,80}")) {
-                Toast.makeText(this,
+                PAIToast.makeText(this,
                         "Your signed-in account could not be verified. Please sign in again.",
                         Toast.LENGTH_LONG).show();
                 Intent intent = new Intent(this, AuthActivity.class);
@@ -907,7 +907,7 @@ public class ChatActivity extends Activity {
             );
 
             if (!migrateLegacyConversationStorage(accountStorageId)) {
-                Toast.makeText(this,
+                PAIToast.makeText(this,
                         "P AI could not safely prepare your private chat history. Please reopen the chat.",
                         Toast.LENGTH_LONG).show();
                 finish();
@@ -1838,7 +1838,7 @@ public class ChatActivity extends Activity {
 
     private void showMessage(String message) {
         if (!isActivityDestroyed) {
-            Toast.makeText(
+            PAIToast.makeText(
                     this,
                     message,
                     Toast.LENGTH_LONG

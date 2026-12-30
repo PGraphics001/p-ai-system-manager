@@ -904,7 +904,7 @@ public class FileVaultActivity extends FragmentActivity {
     }
 
     private void toast(String message) {
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        PAIToast.makeText(this, message, Toast.LENGTH_LONG).show();
     }
 
     @Override

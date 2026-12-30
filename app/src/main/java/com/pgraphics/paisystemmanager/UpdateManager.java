@@ -44,7 +44,7 @@ public final class UpdateManager {
             return;
         }
 
-        Toast.makeText(activity, "Checking for P AI updates...", Toast.LENGTH_SHORT).show();
+        PAIToast.makeText(activity, "Checking for P AI updates...", Toast.LENGTH_SHORT).show();
 
         Thread thread = new Thread(() -> {
             HttpURLConnection connection = null;
@@ -285,7 +285,7 @@ public final class UpdateManager {
                 activity.registerReceiver(receiver, filter);
             }
 
-            Toast.makeText(
+            PAIToast.makeText(
                     activity,
                     "P AI update download started.",
                     Toast.LENGTH_LONG
