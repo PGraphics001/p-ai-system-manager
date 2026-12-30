@@ -144,7 +144,7 @@ public class FileVaultActivity extends FragmentActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         TextView explanation = text(
-                "Choose a file to encrypt and store inside PAI. The encrypted copy is kept in PAI's private app storage and cannot be browsed like a normal document. PAI verifies the saved copy before asking whether you want to remove the original.",
+                "Choose files to encrypt and keep privately inside PAI. Open supported photos, PDFs and text files directly in the secure vault, or restore a file when you need it elsewhere. PAI verifies every decrypted preview before displaying it.",
                 13, COLOR_MUTED, false);
         explanation.setPadding(dp(14), dp(14), dp(14), dp(14));
         explanation.setBackground(panelBackground());
@@ -500,6 +500,91 @@ public class FileVaultActivity extends FragmentActivity {
         return total;
     }
 
+    private void previewFile(JSONObject item) {
+        if (!vaultUnlocked) {
+            toast("Unlock PAI File Vault first.");
+            return;
+        }
+        String id = item.optString("id", "");
+        if (id.isEmpty()) {
+            setBusy(false, "This vault entry is invalid.");
+            return;
+        }
+        setBusy(true, "Preparing a secure preview of " + item.optString("name") + "…");
+        worker.execute(() -> {
+            File previewDirectory = new File(getCacheDir(), "pai_vault_preview");
+            File previewFile = null;
+            try {
+                if (previewDirectory.exists()) {
+                    File[] oldFiles = previewDirectory.listFiles();
+                    if (oldFiles != null) {
+                        for (File old : oldFiles) {
+                            if (old.isFile()) old.delete();
+                        }
+                    }
+                } else if (!previewDirectory.mkdirs()) {
+                    throw new java.io.IOException("The private preview folder could not be created.");
+                }
+
+                File encrypted = new File(vaultDirectory(), id + ".vault");
+                if (!encrypted.isFile()) {
+                    throw new java.io.IOException("The encrypted vault file is missing.");
+                }
+                String safeName = item.optString("name", "private-file")
+                        .replace("/", "_").replace("\\", "_");
+                previewFile = new File(previewDirectory, UUID.randomUUID().toString() + "_" + safeName);
+
+                MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                long bytes = decryptFileToPrivateFile(encrypted, previewFile, digest);
+                String actualHash = toHex(digest.digest());
+                String expectedHash = item.optString("sha256", "");
+                if (bytes != item.optLong("size", -1) ||
+                        (!expectedHash.isEmpty() && !expectedHash.equals(actualHash))) {
+                    previewFile.delete();
+                    throw new SecurityException("The file failed its integrity check. No preview was opened.");
+                }
+
+                File readyFile = previewFile;
+                runOnUiThread(() -> {
+                    setBusy(false, "Verified preview ready. The encrypted vault copy remains protected.");
+                    Intent intent = new Intent(this, VaultPreviewActivity.class);
+                    intent.putExtra(VaultPreviewActivity.EXTRA_FILE_PATH, readyFile.getAbsolutePath());
+                    intent.putExtra(VaultPreviewActivity.EXTRA_FILE_NAME, item.optString("name", "Private file"));
+                    intent.putExtra(VaultPreviewActivity.EXTRA_MIME_TYPE, item.optString("mime", "application/octet-stream"));
+                    startActivity(intent);
+                });
+            } catch (Exception error) {
+                if (previewFile != null && previewFile.exists()) previewFile.delete();
+                runOnUiThread(() -> setBusy(false,
+                        "PAI could not preview this file: " + safeMessage(error) +
+                        ". Your encrypted vault copy has not been changed."));
+            }
+        });
+    }
+
+    private long decryptFileToPrivateFile(File encryptedFile, File destination,
+                                          MessageDigest digest) throws Exception {
+        long total = 0;
+        try (InputStream raw = new BufferedInputStream(new FileInputStream(encryptedFile))) {
+            byte[] iv = readIv(raw);
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, vaultKey, new GCMParameterSpec(128, iv));
+            try (CipherInputStream decrypted = new CipherInputStream(raw, cipher);
+                 FileOutputStream output = new FileOutputStream(destination)) {
+                byte[] buffer = new byte[64 * 1024];
+                int read;
+                while ((read = decrypted.read(buffer)) != -1) {
+                    digest.update(buffer, 0, read);
+                    output.write(buffer, 0, read);
+                    total += read;
+                }
+                output.flush();
+                output.getFD().sync();
+            }
+        }
+        return total;
+    }
+
     private void chooseRestoreDestination(JSONObject item) {
         pendingRestoreId = item.optString("id");
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
@@ -579,16 +664,21 @@ public class FileVaultActivity extends FragmentActivity {
 
             LinearLayout actions = new LinearLayout(this);
             actions.setOrientation(LinearLayout.HORIZONTAL);
+            Button preview = smallButton("VIEW");
             Button restore = smallButton("RESTORE");
             Button remove = smallButton("DELETE");
-            actions.addView(restore, new LinearLayout.LayoutParams(0, dp(42), 1));
+            actions.addView(preview, new LinearLayout.LayoutParams(0, dp(42), 1));
+            LinearLayout.LayoutParams restoreParams = new LinearLayout.LayoutParams(0, dp(42), 1);
+            restoreParams.leftMargin = dp(5);
+            actions.addView(restore, restoreParams);
             LinearLayout.LayoutParams removeParams = new LinearLayout.LayoutParams(0, dp(42), 1);
-            removeParams.leftMargin = dp(8);
+            removeParams.leftMargin = dp(5);
             actions.addView(remove, removeParams);
             LinearLayout.LayoutParams actionParams = fullWidth();
             actionParams.topMargin = dp(10);
             card.addView(actions, actionParams);
 
+            preview.setOnClickListener(v -> previewFile(item));
             restore.setOnClickListener(v -> chooseRestoreDestination(item));
             remove.setOnClickListener(v -> confirmDeleteVaultCopy(item));
 
