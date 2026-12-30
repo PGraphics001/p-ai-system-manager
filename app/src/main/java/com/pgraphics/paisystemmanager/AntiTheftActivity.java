@@ -228,7 +228,7 @@ public class AntiTheftActivity extends Activity {
         EditText first = pinInput("Create a 4–8 digit PIN");
         LinearLayout layout = dialogLayout(first);
         EditText second = pinInput("Confirm your PIN");
-        layout.addView(second, paramsTop(10));
+        layout.addView(PAIPasswordInput.wrap(this, second), paramsTop(10));
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Set Anti-Theft PIN")
                 .setView(layout)
