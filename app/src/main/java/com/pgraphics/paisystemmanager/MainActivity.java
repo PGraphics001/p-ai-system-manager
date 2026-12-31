@@ -441,6 +441,17 @@ public class MainActivity extends FragmentActivity {
         learnPaiParams.topMargin = dp(14);
         contentContainer.addView(learnPaiCard, learnPaiParams);
 
+        // One place for users to review and enable Android access required by PAI features.
+        View permissionsCard = createFeatureCard(
+                "♙", "Permissions Centre",
+                "Enable or review access required by PAI features",
+                CYAN, () -> startActivity(new Intent(this, PAIPermissionsActivity.class)));
+        LinearLayout.LayoutParams permissionsParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        permissionsParams.topMargin = dp(10);
+        contentContainer.addView(permissionsCard, permissionsParams);
+
         // STATUS CARD
         LinearLayout statusCard = new LinearLayout(this);
 
