@@ -152,6 +152,9 @@ public class MainActivity extends FragmentActivity {
             sessionManager = AuthSessionManager.getInstance(this);
             buildDashboard();
             updateDeviceInformation();
+            // Show the optional first-run guide only after the authenticated
+            // dashboard has been created. The guide records Skip or Finish.
+            screenRoot.post(this::launchMasterGuideIfFirstRun);
         } catch (Throwable error) {
             showStartupFailure(error, "MainActivity.onCreate");
         }
@@ -341,6 +344,19 @@ public class MainActivity extends FragmentActivity {
         setContentView(screenRoot);
     }
 
+    private void launchMasterGuideIfFirstRun() {
+        android.content.SharedPreferences preferences = getSharedPreferences(
+                PAIMasterGuideActivity.PREFS_NAME, MODE_PRIVATE);
+        if (!preferences.getBoolean(PAIMasterGuideActivity.KEY_DECIDED, false)
+                && !isFinishing() && !isDestroyed()) {
+            openMasterGuide();
+        }
+    }
+
+    private void openMasterGuide() {
+        startActivity(new Intent(this, PAIMasterGuideActivity.class));
+    }
+
     // =========================================================
     // TOP NAVIGATION BAR
     // =========================================================
@@ -413,6 +429,17 @@ public class MainActivity extends FragmentActivity {
                 description,
                 descriptionParams
         );
+
+        // The guide can always be reopened from the dashboard.
+        View learnPaiCard = createFeatureCard(
+                "✦", "Learn PAI",
+                "Take a guided tour of the app and its features",
+                CYAN, this::openMasterGuide);
+        LinearLayout.LayoutParams learnPaiParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        learnPaiParams.topMargin = dp(14);
+        contentContainer.addView(learnPaiCard, learnPaiParams);
 
         // STATUS CARD
         LinearLayout statusCard = new LinearLayout(this);
