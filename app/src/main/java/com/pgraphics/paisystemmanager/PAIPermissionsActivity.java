@@ -117,7 +117,7 @@ public class PAIPermissionsActivity extends FragmentActivity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(14), dp(13), dp(14), dp(13));
-        card.setBackground(PAITheme.createPanelBackground());
+        card.setBackground(PAITheme.createTechBarBackground());
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
         cp.bottomMargin = dp(10);
         content.addView(card, cp);
