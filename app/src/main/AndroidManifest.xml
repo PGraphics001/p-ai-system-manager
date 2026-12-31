@@ -79,6 +79,11 @@
             </intent-filter>
         </activity>
 
+        <!-- FIRST-RUN AND REPLAYABLE IN-APP LEARNING GUIDE -->
+        <activity
+            android:name=".PAIMasterGuideActivity"
+            android:exported="false" />
+
         <!-- MAIN DASHBOARD -->
         <activity
             android:name=".MainActivity"
