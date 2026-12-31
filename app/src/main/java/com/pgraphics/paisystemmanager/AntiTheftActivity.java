@@ -88,25 +88,10 @@ public class AntiTheftActivity extends Activity {
         runnerHeading.addView(liveLabel);
         runnerCard.addView(runnerHeading);
 
-        ImageView runnerArtwork = new ImageView(this);
-        runnerArtwork.setImageResource(R.drawable.anti_theft_dictator_poster);
-        runnerArtwork.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        runnerArtwork.setAdjustViewBounds(true);
-        runnerArtwork.setContentDescription(
-                "PAI Anti Theft Dictator artwork showing a security officer chasing a phone thief");
-        runnerArtwork.setBackgroundColor(Color.rgb(4, 13, 35));
-        runnerCard.addView(runnerArtwork, new LinearLayout.LayoutParams(
-                -1, dp(270)));
-
-        // Subtle looping motion gives the supplied running artwork a lively feel
-        // without cropping or distorting the original illustration.
-        ObjectAnimator runningMotion = ObjectAnimator.ofFloat(
-                runnerArtwork, "translationY", -dp(3), dp(3));
-        runningMotion.setDuration(850);
-        runningMotion.setRepeatCount(ValueAnimator.INFINITE);
-        runningMotion.setRepeatMode(ValueAnimator.REVERSE);
-        runningMotion.setInterpolator(new AccelerateDecelerateInterpolator());
-        runnerArtwork.post(runningMotion::start);
+        AntiTheftChaseView chaseView = new AntiTheftChaseView(this);
+        chaseView.setContentDescription(
+                "One animated PAI security officer chasing one phone thief");
+        runnerCard.addView(chaseView, new LinearLayout.LayoutParams(-1, dp(270)));
 
         status = text("", 14, PAITheme.SUCCESS, true);
         panel.addView(status);
