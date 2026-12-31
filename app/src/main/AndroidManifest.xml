@@ -84,6 +84,11 @@
             android:name=".PAIMasterGuideActivity"
             android:exported="false" />
 
+        <!-- User-controlled Android permissions and special access centre -->
+        <activity
+            android:name=".PAIPermissionsActivity"
+            android:exported="false" />
+
         <!-- MAIN DASHBOARD -->
         <activity
             android:name=".MainActivity"
