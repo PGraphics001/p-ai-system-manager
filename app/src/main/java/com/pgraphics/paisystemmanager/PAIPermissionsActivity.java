@@ -3,6 +3,7 @@ package com.pgraphics.paisystemmanager;
 import android.Manifest;
 import android.app.Activity;
 import android.app.admin.DevicePolicyManager;
+import android.app.NotificationManager;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -88,14 +89,8 @@ public class PAIPermissionsActivity extends FragmentActivity {
         addPermission("Camera and flashlight", "Used for PAI alarm flashlight alerts. PAI does not take photos from this permission screen.",
                 has(Manifest.permission.CAMERA), "Enable access", () -> request(Manifest.permission.CAMERA, REQ_CAMERA));
 
-        if (Build.VERSION.SDK_INT >= 33) {
-            addPermission("Notifications", "Allows PAI to show alerts and ongoing service notifications.",
-                    has(Manifest.permission.POST_NOTIFICATIONS), "Enable access",
-                    () -> request(Manifest.permission.POST_NOTIFICATIONS, REQ_NOTIFICATIONS));
-        } else {
-            addPermission("Notifications", "Android manages app notifications in system settings on this version.",
-                    true, "Open settings", () -> openAppSettings());
-        }
+        addPermission("Notifications", "Allows PAI to show alerts and ongoing service notifications.",
+                areNotificationsEnabled(), "Manage notifications", this::openNotificationSettings);
 
         boolean folderGranted = !getContentResolver().getPersistedUriPermissions().isEmpty();
         addPermission("Selected folder access", "Choose a folder that PAI may read for the storage tools. Folder access is not the same as access to every file on the phone.",
@@ -205,6 +200,21 @@ public class PAIPermissionsActivity extends FragmentActivity {
             startActivity(intent);
         } catch (Exception e) {
             Toast.makeText(this, "Android device administrator settings could not be opened.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private boolean areNotificationsEnabled() {
+        NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        return manager != null && manager.areNotificationsEnabled();
+    }
+
+    private void openNotificationSettings() {
+        try {
+            Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+            startActivity(intent);
+        } catch (Exception e) {
+            openAppSettings();
         }
     }
 
