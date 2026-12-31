@@ -1,6 +1,8 @@
 package com.pgraphics.paisystemmanager;
 
 import android.Manifest;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
@@ -15,10 +17,12 @@ import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.animation.AccelerateDecelerateInterpolator;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ImageView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -84,17 +88,25 @@ public class AntiTheftActivity extends Activity {
         runnerHeading.addView(liveLabel);
         runnerCard.addView(runnerHeading);
 
-        TextView runnerCaption = text(
-                "A little movement, a serious protection system.", 11,
-                PAITheme.MUTED, false);
-        runnerCaption.setPadding(0, dp(3), 0, dp(4));
-        runnerCard.addView(runnerCaption);
+        ImageView runnerArtwork = new ImageView(this);
+        runnerArtwork.setImageResource(R.drawable.anti_theft_dictator_poster);
+        runnerArtwork.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        runnerArtwork.setAdjustViewBounds(true);
+        runnerArtwork.setContentDescription(
+                "PAI Anti Theft Dictator artwork showing a security officer chasing a phone thief");
+        runnerArtwork.setBackgroundColor(Color.rgb(4, 13, 35));
+        runnerCard.addView(runnerArtwork, new LinearLayout.LayoutParams(
+                -1, dp(270)));
 
-        RunnerAnimationView runnerAnimation = new RunnerAnimationView(this);
-        runnerAnimation.setContentDescription(
-                "Animated cartoon intruder running in place");
-        runnerCard.addView(runnerAnimation, new LinearLayout.LayoutParams(
-                -1, dp(142)));
+        // Subtle looping motion gives the supplied running artwork a lively feel
+        // without cropping or distorting the original illustration.
+        ObjectAnimator runningMotion = ObjectAnimator.ofFloat(
+                runnerArtwork, "translationY", -dp(3), dp(3));
+        runningMotion.setDuration(850);
+        runningMotion.setRepeatCount(ValueAnimator.INFINITE);
+        runningMotion.setRepeatMode(ValueAnimator.REVERSE);
+        runningMotion.setInterpolator(new AccelerateDecelerateInterpolator());
+        runnerArtwork.post(runningMotion::start);
 
         status = text("", 14, PAITheme.SUCCESS, true);
         panel.addView(status);
