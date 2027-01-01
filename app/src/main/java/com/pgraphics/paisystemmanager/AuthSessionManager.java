@@ -586,6 +586,77 @@ public class AuthSessionManager {
     }
 
     // =========================================================
+    // PERMANENT ACCOUNT DELETION
+    // =========================================================
+
+    public void deleteAccount(AuthCallback callback) {
+        executor.execute(() -> {
+            String userId = "";
+            try {
+                JSONObject saved = readSession();
+                if (saved == null) {
+                    throw new AuthException("Please sign in again before deleting your account.");
+                }
+                JSONObject user = saved.optJSONObject("user");
+                userId = user == null ? "" : user.optString("id", "");
+                if (userId.isEmpty()) {
+                    throw new AuthException("Your account could not be verified. Please sign in again.");
+                }
+
+                String accessToken = getValidAccessTokenForRequest();
+                URL url = new URL("https://p-ai-system-manager-api.vercel.app/api/delete-account");
+                HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+                connection.setRequestMethod("POST");
+                connection.setConnectTimeout(TIMEOUT);
+                connection.setReadTimeout(TIMEOUT);
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Authorization", "Bearer " + accessToken);
+                connection.setRequestProperty("Accept", "application/json");
+                connection.setRequestProperty("Content-Type", "application/json");
+                try (OutputStream output = connection.getOutputStream()) {
+                    output.write("{}".getBytes(StandardCharsets.UTF_8));
+                }
+
+                int status = connection.getResponseCode();
+                InputStream stream = status >= 200 && status < 300
+                        ? connection.getInputStream() : connection.getErrorStream();
+                StringBuilder responseText = new StringBuilder();
+                if (stream != null) {
+                    try (BufferedReader reader = new BufferedReader(
+                            new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = reader.readLine()) != null) responseText.append(line);
+                    }
+                }
+                connection.disconnect();
+
+                JSONObject response;
+                try {
+                    response = responseText.length() > 0
+                            ? new JSONObject(responseText.toString()) : new JSONObject();
+                } catch (Exception ignored) {
+                    response = new JSONObject();
+                }
+
+                if (status < 200 || status >= 300 || !response.optBoolean("success", false)) {
+                    String message = response.optString("error",
+                            "Account deletion could not be confirmed. Please contact support.");
+                    throw new AuthException(message);
+                }
+
+                // Clear the encrypted local session only after the server confirms deletion.
+                clearSession();
+                deliver(callback, new AuthResult(
+                        true, response.optString("message", "Your account has been deleted."),
+                        userId, "", "", "", false
+                ));
+            } catch (Exception e) {
+                deliverFailure(callback, e);
+            }
+        });
+    }
+
+    // =========================================================
     // LOGOUT
     // =========================================================
 
