@@ -98,6 +98,7 @@ public class MainActivity extends FragmentActivity {
     private TextView androidValue;
 
     private TextView statusMessage;
+    private LinearLayout protectionReminderContainer;
 
     private AuthSessionManager sessionManager;
     private boolean signingOut = false;
@@ -167,6 +168,7 @@ public class MainActivity extends FragmentActivity {
 
         try {
             updateDeviceInformation();
+            refreshProtectionReminders();
         } catch (Throwable error) {
             showStartupFailure(error, "MainActivity.onResume");
         }
@@ -327,6 +329,13 @@ public class MainActivity extends FragmentActivity {
 
         buildWelcomeSection();
 
+        // Contextual reminders are shown only for optional protection features
+        // that the user has not enabled yet.
+        protectionReminderContainer = new LinearLayout(this);
+        protectionReminderContainer.setOrientation(LinearLayout.VERTICAL);
+        contentContainer.addView(protectionReminderContainer);
+        refreshProtectionReminders();
+
         buildDeviceOverview();
 
 
@@ -342,6 +351,77 @@ public class MainActivity extends FragmentActivity {
         buildBottomNavigation();
 
         setContentView(screenRoot);
+    }
+
+    /**
+     * Shows gentle, actionable dashboard reminders for optional protection
+     * features that are currently disabled. The reminders are recalculated
+     * whenever Home resumes, so enabling a feature removes its reminder.
+     */
+    private void refreshProtectionReminders() {
+        if (protectionReminderContainer == null) return;
+        protectionReminderContainer.removeAllViews();
+
+        android.content.SharedPreferences antiTheft = getSharedPreferences(
+                "pai_anti_theft", MODE_PRIVATE);
+        boolean antiTheftArmed = antiTheft.getBoolean("armed", false);
+
+        android.content.SharedPreferences batteryAlarm = getSharedPreferences(
+                "pai_full_charge_alarm", MODE_PRIVATE);
+        boolean fullChargeEnabled = batteryAlarm.getBoolean("enabled", false);
+
+        if (antiTheftArmed && fullChargeEnabled) return;
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(14), dp(13), dp(14), dp(13));
+        panel.setBackground(roundedBackground(PANEL, 14, CYAN));
+
+        TextView heading = createText("PROTECTION REMINDERS", 13, CYAN, true);
+        panel.addView(heading);
+
+        TextView intro = createText(
+                "A quick check can help you get more from P AI. Turn on the protection features you want to use.",
+                11, MUTED, false);
+        LinearLayout.LayoutParams introParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        introParams.topMargin = dp(5);
+        panel.addView(intro, introParams);
+
+        if (!antiTheftArmed) {
+            View antiTheftCard = createFeatureCard(
+                    "⌑", "Turn on Anti-Theft",
+                    "Your phone is not currently armed. Set your PIN and arm protection.",
+                    PAITheme.DANGER,
+                    () -> startActivity(new Intent(this, AntiTheftActivity.class)));
+            LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            itemParams.topMargin = dp(10);
+            panel.addView(antiTheftCard, itemParams);
+        }
+
+        if (!fullChargeEnabled) {
+            View batteryCard = createFeatureCard(
+                    "◉", "Enable Full-Charge Alarm",
+                    "Get an alert when your battery reaches full charge.",
+                    CYAN, () -> {
+                        if (protectionReminderContainer != null) {
+                            // The existing dashboard control remains the single
+                            // place where the alarm is enabled and permissions handled.
+                            addFullChargeAlarmControls(contentContainer);
+                            showMessage("Use the Full-Charge Alarm control on the Home screen to enable monitoring.");
+                        }
+                    });
+            LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            itemParams.topMargin = dp(8);
+            panel.addView(batteryCard, itemParams);
+        }
+
+        LinearLayout.LayoutParams panelParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        panelParams.topMargin = dp(14);
+        protectionReminderContainer.addView(panel, panelParams);
     }
 
     private void launchMasterGuideIfFirstRun() {
