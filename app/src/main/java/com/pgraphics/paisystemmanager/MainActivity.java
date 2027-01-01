@@ -2331,6 +2331,14 @@ public class MainActivity extends FragmentActivity {
                         showMessage("Android app settings could not be opened.");
                     }
                 })
+                .setNeutralButton("ACCOUNT DELETION PAGE", (created, which) -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW,
+                                Uri.parse("https://p-ai-system-manager-api.vercel.app/delete-account/")));
+                    } catch (Exception exception) {
+                        showMessage("The account deletion webpage could not be opened. Email support.paisystemmanager@gmail.com.");
+                    }
+                })
                 .setNegativeButton("CLOSE", null)
                 .create();
         dialog.show();
