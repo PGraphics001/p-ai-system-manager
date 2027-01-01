@@ -2535,10 +2535,60 @@ public class MainActivity extends FragmentActivity {
                     .setTitle("Account")
                     .setView(accountContent)
                     .setNegativeButton("Close", null)
+                    .setNeutralButton("Delete account", (clickedDialog, which) ->
+                            confirmAccountDeletion())
                     .setPositiveButton("Log out", (clickedDialog, which) -> showLogoutNotice())
                     .create();
             dialog.show();
             PAITheme.styleDialog(dialog, false);
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setTextColor(PAITheme.DANGER);
+        });
+    }
+
+    private void confirmAccountDeletion() {
+        AlertDialog confirmation = new AlertDialog.Builder(this)
+                .setTitle("Permanently delete account?")
+                .setMessage("This permanently deletes your P AI sign-in account and saved memories from P AI's servers. Your account-scoped chat history stored on this phone will also be cleared. This cannot be undone. Your encrypted File Vault data is stored locally and is not automatically erased by this request.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Delete permanently", (dialog, which) ->
+                        performAccountDeletion())
+                .create();
+        confirmation.show();
+        PAITheme.styleDialog(confirmation, false);
+        confirmation.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(PAITheme.DANGER);
+    }
+
+    private void performAccountDeletion() {
+        if (sessionManager == null) {
+            sessionManager = AuthSessionManager.getInstance(this);
+        }
+        PAIToast.makeText(this, "Submitting secure account deletion request...",
+                Toast.LENGTH_LONG).show();
+
+        sessionManager.deleteAccount(result -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (result == null || !result.success) {
+                showInformationDialog("Account not deleted",
+                        result == null || result.message == null
+                                ? "P AI could not confirm account deletion. Please try again or contact support.paisystemmanager@gmail.com."
+                                : result.message);
+                return;
+            }
+
+            String userId = result.userId == null ? "" : result.userId;
+            if (userId.matches("[A-Za-z0-9-]{1,80}")) {
+                getSharedPreferences("pai_conversation_history_" + userId, MODE_PRIVATE)
+                        .edit().clear().commit();
+                getSharedPreferences("pai_conversations_" + userId, MODE_PRIVATE)
+                        .edit().clear().commit();
+            }
+
+            PAIToast.makeText(this, "Your P AI account has been deleted.",
+                    Toast.LENGTH_LONG).show();
+            Intent intent = new Intent(MainActivity.this, AuthActivity.class);
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(intent);
+            finish();
         });
     }
 
