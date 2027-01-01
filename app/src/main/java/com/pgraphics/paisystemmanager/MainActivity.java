@@ -405,12 +405,16 @@ public class MainActivity extends FragmentActivity {
                     "◉", "Enable Full-Charge Alarm",
                     "Get an alert when your battery reaches full charge.",
                     CYAN, () -> {
-                        if (protectionReminderContainer != null) {
-                            // The existing dashboard control remains the single
-                            // place where the alarm is enabled and permissions handled.
-                            addFullChargeAlarmControls(contentContainer);
-                            showMessage("Use the Full-Charge Alarm control on the Home screen to enable monitoring.");
+                        if (!requestFullChargeAlarmActionIfNeeded(
+                                FullChargeAlarmService.ACTION_ENABLE)) {
+                            return;
                         }
+                        startFullChargeAlarmService(FullChargeAlarmService.ACTION_ENABLE);
+                        buildDashboard();
+                        updateDeviceInformation();
+                        PAIToast.makeText(this,
+                                "P AI full-charge monitoring enabled.",
+                                Toast.LENGTH_SHORT).show();
                     });
             LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
