@@ -970,8 +970,10 @@ public class MainActivity extends FragmentActivity {
 
         addBottomItem(navigation, "⌂", "Home", true, this::showDashboard);
         addBottomItem(navigation, "◌", "Chat", false, this::openChat);
-        addBottomItem(navigation, "⌑", "Intruder", false,
-                () -> startActivity(new Intent(this, AntiTheftActivity.class)));
+        // File Hider takes the former Intruder shortcut position in the bottom navigation.
+        // Anti-Theft remains accessible from the Home protection reminder and More menu.
+        addBottomItem(navigation, "▣", "File Hider", false,
+                () -> startActivity(new Intent(this, FileVaultActivity.class)));
         addBottomItem(navigation, "⋯", "More", false, this::showNavigationDrawer);
 
         mainLayout.addView(navigation, new LinearLayout.LayoutParams(
