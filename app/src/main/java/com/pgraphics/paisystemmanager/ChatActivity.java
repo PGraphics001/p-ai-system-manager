@@ -533,9 +533,9 @@ public class ChatActivity extends Activity {
         // the panel to its content height on some device/window configurations.
         int availableScreenHeight = getResources().getDisplayMetrics().heightPixels;
         panel.setMinimumHeight(Math.max(availableScreenHeight - dp(32), dp(480)));
-        panel.setLayoutParams(new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
+        panel.setLayoutParams(new android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT));
 
         AlertDialog drawer = new AlertDialog.Builder(this).create();
         drawer.setView(panel, 0, 0, 0, 0);
