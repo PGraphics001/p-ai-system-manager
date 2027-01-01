@@ -528,8 +528,14 @@ public class ChatActivity extends Activity {
         footerParams.topMargin = dp(5);
         panel.addView(footer, footerParams);
 
+        // The navigation screen must occupy the full available app window,
+        // not stop at the height of its contents and leave a large empty area.
+        panel.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
         AlertDialog drawer = new AlertDialog.Builder(this).create();
-        drawer.setView(panel);
+        drawer.setView(panel, 0, 0, 0, 0);
         drawer.setOnShowListener(d -> {
             PAITheme.styleDialog(drawer, lightTheme);
             if (drawer.getWindow() != null) {
