@@ -341,7 +341,7 @@ public class MainActivity extends FragmentActivity {
 
         // The existing offline alarm service is surfaced directly on the home screen.
         addFullChargeAlarmControls(contentContainer);
-        addIntruderAlertShortcut(contentContainer);
+        addFileHiderShortcut(contentContainer);
 
         buildFeatureSection();
 
@@ -745,35 +745,26 @@ public class MainActivity extends FragmentActivity {
         appManagerParams.topMargin = dp(10);
         contentContainer.addView(appManagerCard, appManagerParams);
 
-        // Secure storage for user-selected files, encrypted inside PAI's private storage.
-        View fileVaultCard = createFeatureCard(
-                "▣", "PAI File Vault",
-                "Encrypt, hide and restore your private files",
-                PAITheme.CYAN, () -> startActivity(new Intent(this, FileVaultActivity.class)));
-        LinearLayout.LayoutParams fileVaultParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        fileVaultParams.topMargin = dp(10);
-        contentContainer.addView(fileVaultCard, fileVaultParams);
-
     }
 
     /**
-     * Places the existing Anti-Theft / Intruder Alert screen directly below
-     * the full-charge alarm on the home dashboard.
+     * Places PAI File Hider in the dashboard position previously used by
+     * the Security / Intruder Alert shortcut. Security controls remain
+     * available inside the Anti-Theft screen.
      */
-    private void addIntruderAlertShortcut(LinearLayout content) {
-        View detectorCard = createFeatureCard(
-                "⌑", "INTRUDER ALERT DETECTOR",
-                "Quick access to failed-unlock monitoring and the activity log",
-                PAITheme.DANGER,
-                () -> startActivity(new Intent(this, AntiTheftActivity.class)));
+    private void addFileHiderShortcut(LinearLayout content) {
+        View fileHiderCard = createFeatureCard(
+                "▣", "PAI FILE HIDER",
+                "Hide, protect and restore your private files inside PAI",
+                PAITheme.CYAN,
+                () -> startActivity(new Intent(this, FileVaultActivity.class)));
 
-        LinearLayout.LayoutParams detectorParams = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams fileHiderParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        detectorParams.topMargin = dp(10);
-        detectorParams.bottomMargin = dp(8);
-        content.addView(detectorCard, detectorParams);
+        fileHiderParams.topMargin = dp(10);
+        fileHiderParams.bottomMargin = dp(8);
+        content.addView(fileHiderCard, fileHiderParams);
     }
 
     private View createFeatureCard(
