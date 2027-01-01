@@ -64,9 +64,11 @@ No method of electronic storage or transmission is completely secure. Keep your 
 
 Local chat history, settings, and encrypted vault files remain on your device until you delete them, clear the app's data, or uninstall the app. Clearing app data or uninstalling P AI can make encrypted vault files unrecoverable; restore or export files before doing so.
 
-Account information and saved memories may remain in connected services while your account is active. To request access, correction, or deletion of account-related information, email **support.paisystemmanager@gmail.com** from the account email address and describe your request. We may ask for reasonable verification before acting.
+Account information and saved memories are associated with your account while it is active. You can request permanent account deletion from **P AI → Navigation menu → Account Settings → Account → Delete account**. The app asks you to confirm before sending the request. The backend verifies the signed-in account before deletion; it does not accept an account ID supplied by the app. A successful deletion removes the Supabase Auth account and account-linked saved memories. The app also clears that account's chat history stored locally on the device performing the deletion.
 
-**Internal release requirement:** before publication, the operator must verify and document the actual deletion procedure for Supabase Auth accounts and all account-linked records, and set a clear handling timeframe. This draft does not claim that an in-app account-deletion feature is currently available.
+You can also initiate a deletion request through the public webpage at **https://p-ai-system-manager-api.vercel.app/delete-account/** or email **support.paisystemmanager@gmail.com** from the email address registered to your account. We may ask for reasonable verification before acting.
+
+Deleting your online account does not automatically erase encrypted File Vault files stored locally on your device. Review and export or remove those files yourself before uninstalling the app or clearing its data. Information processed independently by third-party providers may be subject to their own retention practices.
 
 ## 8. Children's privacy
 
@@ -90,7 +92,7 @@ support.paisystemmanager@gmail.com
 1. Verify the current OpenRouter, Vercel, and Supabase retention and processing settings and link to the providers' current privacy notices where appropriate.
 2. Confirm which voice-input paths are active and whether any audio leaves the device.
 3. Confirm whether the MalwareBazaar hash-lookup feature is active in the released app and disclose it if applicable.
-4. Implement and test account deletion, including Supabase Auth and every account-linked data store; provide the Google Play-required external deletion-request web page.
+4. Deploy and verify the external deletion-request page and test account deletion end-to-end with a dedicated test account, including Supabase Auth, saved memories, and local account-scoped chat history.
 5. Decide the supported age group and complete the children's privacy review.
 6. Confirm the support inbox is monitored and establish a real deletion-request response timeframe.
 7. Publish the final policy at a stable, publicly accessible HTTPS URL and link it from the app and Google Play Console.
