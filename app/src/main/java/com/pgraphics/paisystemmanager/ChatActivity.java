@@ -528,8 +528,11 @@ public class ChatActivity extends Activity {
         footerParams.topMargin = dp(5);
         panel.addView(footer, footerParams);
 
-        // The navigation screen must occupy the full available app window,
-        // not stop at the height of its contents and leave a large empty area.
+        // Keep the navigation panel filled to the bottom of the available phone screen.
+        // The minimum height also protects against Android dialog measurement shrinking
+        // the panel to its content height on some device/window configurations.
+        int availableScreenHeight = getResources().getDisplayMetrics().heightPixels;
+        panel.setMinimumHeight(Math.max(availableScreenHeight - dp(32), dp(480)));
         panel.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
